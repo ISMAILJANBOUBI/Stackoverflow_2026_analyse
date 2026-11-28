@@ -1,8 +1,7 @@
 """Axe 3 — Confiance dans l'IA : opinion, confiance dans les réponses, tâches complexes.
 
-Logique pure (pandas), sans Streamlit. Travaille sur les colonnes BRUTES de l'enquête 2026
-(celles que renvoie src/data.py). Colonnes à vérifier dans survey_results_schema_2026.csv :
-AIAcc, AISent, AIComplex.
+Logique pure (pandas), sans Streamlit. Travaille sur les colonnes BRUTES de l'enquête 2026.
+Colonnes : AITrust, AISentiment, AIComplex.
 """
 from __future__ import annotations
 
@@ -12,46 +11,48 @@ import numpy as np
 import pandas as pd
 
 QUESTIONS = {
-    "AIAcc": "Confiance dans les réponses de l'IA",
-    "AISent": "Opinion sur l'IA",
+    "AITrust": "Confiance dans les réponses de l'IA",
+    "AISentiment": "Opinion sur l'IA",
     "AIComplex": "IA et tâches complexes",
 }
 
-# Règles de recodage : motif (minuscules, regex) -> modalité en français. L'ordre compte : la première règle qui correspond gagne.
+# Règles de recodage : motif (minuscules, regex) -> modalité en français. La première règle qui correspond gagne.
 RECODAGE: dict[str, list[tuple[str, str]]] = {
-    "AIAcc": [
-        (r"highly trust", "Très confiant"),
-        (r"somewhat trust", "Plutôt confiant"),
-        (r"neither", "Ni confiance ni méfiance"),
-        (r"somewhat distrust", "Plutôt méfiant"),
-        (r"highly distrust", "Très méfiant"),
+    "AITrust": [
+        (r"including important", "Très confiant"),
+        (r"but not important", "Plutôt confiant"),
+        (r"easily verify", "Confiant si vérifiable"),
+        (r"low-risk", "Confiance limitée"),
+        (r"do not trust", "Plutôt méfiant"),
+        (r"not sure", "Ne sait pas / pas d'usage"),
     ],
-    "AISent": [
+    "AISentiment": [
         (r"very unfavorable", "Très défavorable"),
-        (r"unfavorable", "Défavorable"),
+        (r"somewhat unfavorable", "Défavorable"),
         (r"very favorable", "Très favorable"),
-        (r"favorable", "Favorable"),
-        (r"indifferent", "Indifférent"),
-        (r"unsure|not sure", "Ne sait pas"),
+        (r"somewhat favorable", "Favorable"),
+        (r"neutral", "Neutre"),
+        (r"not sure", "Ne sait pas"),
     ],
     "AIComplex": [
         (r"don'?t use|don'?t know", "Pas d'usage / ne sait pas"),
-        (r"neither", "Ni bien ni mal"),
-        (r"very poor", "Très mal"),
-        (r"bad|poor", "Mal"),
         (r"very well", "Très bien"),
-        (r"good", "Bien"),
+        (r"good, but not great", "Bien"),
+        (r"neither good", "Ni bien ni mal"),
+        (r"very poor", "Très mal"),
+        (r"bad at", "Mal"),
     ],
 }
 
 ORDRE: dict[str, list[str]] = {
-    "AIAcc": ["Très confiant", "Plutôt confiant", "Ni confiance ni méfiance", "Plutôt méfiant", "Très méfiant"],
-    "AISent": ["Très favorable", "Favorable", "Indifférent", "Ne sait pas", "Défavorable", "Très défavorable"],
+    "AITrust": ["Très confiant", "Plutôt confiant", "Confiant si vérifiable", "Confiance limitée",
+                "Plutôt méfiant", "Ne sait pas / pas d'usage"],
+    "AISentiment": ["Très favorable", "Favorable", "Neutre", "Défavorable", "Très défavorable", "Ne sait pas"],
     "AIComplex": ["Très bien", "Bien", "Ni bien ni mal", "Mal", "Très mal", "Pas d'usage / ne sait pas"],
 }
 
 CONFIANCE = {"Très confiant", "Plutôt confiant"}
-MEFIANCE = {"Très méfiant", "Plutôt méfiant"}
+MEFIANCE = {"Plutôt méfiant"}
 
 
 def recoder(serie: pd.Series, colonne: str) -> pd.Series:
@@ -82,7 +83,7 @@ def distribution(df: pd.DataFrame, colonne: str) -> tuple[pd.DataFrame, int]:
 
 def part_confiance(df: pd.DataFrame) -> tuple[float, float, int]:
     """(% qui font confiance, % qui se méfient, effectif) sur la question de confiance."""
-    recodees = recoder(df["AIAcc"], "AIAcc").dropna()
+    recodees = recoder(df["AITrust"], "AITrust").dropna()
     n = len(recodees)
     if n == 0:
         return np.nan, np.nan, 0
@@ -91,7 +92,7 @@ def part_confiance(df: pd.DataFrame) -> tuple[float, float, int]:
 
 def solde_par_groupe(df: pd.DataFrame, groupe: str, min_n: int = 30) -> pd.DataFrame:
     """Solde de confiance (% confiants − % méfiants) par groupe, groupes de moins de min_n écartés."""
-    d = pd.DataFrame({"h": recoder(df["AIAcc"], "AIAcc"), "groupe": df[groupe]}).dropna()
+    d = pd.DataFrame({"h": recoder(df["AITrust"], "AITrust"), "groupe": df[groupe]}).dropna()
     lignes = []
     for nom, sous in d.groupby("groupe", observed=True):
         if len(sous) < min_n:

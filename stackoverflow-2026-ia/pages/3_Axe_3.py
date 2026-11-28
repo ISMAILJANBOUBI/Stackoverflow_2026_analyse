@@ -57,9 +57,9 @@ col1, col2 = st.columns(2)
 col1.metric("Font confiance", f"{conf:.0f} %")
 col2.metric("Se méfient", f"{mefi:.0f} %")
 st.caption(f"Solde = % qui font confiance − % qui se méfient. n = {n_conf} répondants ayant répondu à « "
-           f"{axe_3.QUESTIONS['AIAcc']} ».")
+           f"{axe_3.QUESTIONS['AITrust']} ».")
 
-GROUPES = {"RemoteWork": "Mode de travail", "OrgSize": "Taille de l'organisation", "Age": "Âge"}
+GROUPES = {"OrgSize": "Taille de l'organisation", "Age": "Âge"}
 groupe = st.selectbox("Croiser avec", list(GROUPES), format_func=GROUPES.get)
 solde = axe_3.solde_par_groupe(df, groupe)
 if solde.empty:
