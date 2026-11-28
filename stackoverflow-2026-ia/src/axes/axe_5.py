@@ -52,3 +52,44 @@ def annees_pratique_mediane(df):
     """Médiane des années de pratique (YearsCode), en ignorant les valeurs non numériques."""
     s = pd.to_numeric(df["YearsCode"], errors="coerce").dropna()
     return float(s.median()) if not s.empty else float("nan")
+
+
+
+ORDRE_EXP = [
+    "Débutant (0-4 ans)", "Intermédiaire (5-9 ans)",
+    "Confirmé (10-19 ans)", "Expérimenté (20 ans et +)",
+]
+SEUIL_MIN = 30  # effectif minimum pour comparer un groupe
+
+
+def tranche_experience(df):
+    """Regroupe YearsCode en 4 tranches (0-4, 5-9, 10-19, 20+ ans). Choix de regroupement, non normatif."""
+    annees = pd.to_numeric(df["YearsCode"], errors="coerce")
+    return pd.cut(annees, bins=[-1, 4, 9, 19, 200], labels=ORDRE_EXP)
+
+
+def repartition_experience(df):
+    """Retourne (tableau, nb_repondants) pour les 4 tranches d'expérience."""
+    s = tranche_experience(df).dropna()
+    n = len(s)
+    table = (s.value_counts().reindex(ORDRE_EXP).fillna(0).astype(int)
+             .rename_axis("Tranche").reset_index(name="Effectif"))
+    table["Part (%)"] = (table["Effectif"] / n * 100).round(1) if n else 0.0
+    return table, n
+
+
+def utilise_ia(df):
+    """True si la personne utilise au moins un outil d'IA, False si « I don't use AI tools », NaN si non répondu."""
+    s = df["AISelect"].dropna().astype(str)
+    return (~s.str.contains("I don't use AI tools", regex=False)).reindex(df.index)
+
+
+def croisement_ia(df, colonne):
+    """Part des utilisateurs d'IA par groupe de `colonne`. Ne garde que les groupes d'au moins SEUIL_MIN répondants."""
+    base = pd.DataFrame({"groupe": df[colonne], "ia": utilise_ia(df)}).dropna()
+    base["ia"] = base["ia"].astype(float)
+    res = base.groupby("groupe", observed=True)["ia"].agg(["size", "mean"]).reset_index()
+    res = res[res["size"] >= SEUIL_MIN].copy()
+    res["mean"] = (res["mean"] * 100).round(1)
+    res = res.rename(columns={"groupe": "Groupe", "size": "Effectif", "mean": "Part utilisateurs IA (%)"})
+    return res.sort_values("Part utilisateurs IA (%)", ascending=False).reset_index(drop=True)
