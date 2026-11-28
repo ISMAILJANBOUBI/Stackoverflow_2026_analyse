@@ -35,7 +35,7 @@ RECODAGE: dict[str, list[tuple[str, str]]] = {
         (r"not sure", "Ne sait pas"),
     ],
     "AIComplex": [
-        (r"don'?t use|don'?t know", "Pas d'usage / ne sait pas"),
+        (r"don.?t use|don.?t know", "Pas d'usage / ne sait pas"),  # apostrophe droite ou typographique
         (r"very well", "Très bien"),
         (r"good, but not great", "Bien"),
         (r"neither good", "Ni bien ni mal"),
@@ -103,6 +103,29 @@ def solde_par_groupe(df: pd.DataFrame, groupe: str, min_n: int = 30) -> pd.DataF
                        "% confiants": confiants, "% méfiants": mefiants, "solde": confiants - mefiants})
     return pd.DataFrame(lignes, columns=["groupe", "n_groupe", "% confiants", "% méfiants", "solde"]) \
         .sort_values("solde", ascending=False).reset_index(drop=True)
+
+
+def intervalle(pct: float, n: int) -> tuple[float, float]:
+    """Intervalle de confiance à 95 % d'une part en % (approximation normale)."""
+    if not n:
+        return np.nan, np.nan
+    p = pct / 100
+    marge = 1.96 * np.sqrt(p * (1 - p) / n) * 100
+    return max(0.0, pct - marge), min(100.0, pct + marge)
+
+
+def ajouter_ic(solde: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute l'intervalle de confiance à 95 % de « % confiants » à un tableau issu de solde_par_groupe."""
+    t = solde.copy()
+    bornes = [intervalle(p, n) for p, n in zip(t["% confiants"], t["n_groupe"])]
+    t["IC bas"] = [b[0] for b in bornes]
+    t["IC haut"] = [b[1] for b in bornes]
+    return t
+
+
+def ecart_etabli(haut: pd.Series, bas: pd.Series) -> bool:
+    """True si les intervalles de confiance de deux groupes ne se chevauchent pas."""
+    return bool(haut["IC bas"] > bas["IC haut"])
 
 
 def croisement(df: pd.DataFrame, ligne: str, colonne: str) -> pd.DataFrame:
