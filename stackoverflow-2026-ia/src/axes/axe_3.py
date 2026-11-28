@@ -103,3 +103,10 @@ def solde_par_groupe(df: pd.DataFrame, groupe: str, min_n: int = 30) -> pd.DataF
                        "% confiants": confiants, "% méfiants": mefiants, "solde": confiants - mefiants})
     return pd.DataFrame(lignes, columns=["groupe", "n_groupe", "% confiants", "% méfiants", "solde"]) \
         .sort_values("solde", ascending=False).reset_index(drop=True)
+
+
+def croisement(df: pd.DataFrame, ligne: str, colonne: str) -> pd.DataFrame:
+    """Part (%) des modalités de `colonne` au sein de chaque modalité de `ligne` (chaque ligne fait 100 %)."""
+    d = pd.DataFrame({"l": recoder(df[ligne], ligne), "c": recoder(df[colonne], colonne)}).dropna()
+    tab = pd.crosstab(d["l"], d["c"], normalize="index") * 100
+    return tab.reindex(index=ORDRE[ligne], columns=ORDRE[colonne]).fillna(0)
