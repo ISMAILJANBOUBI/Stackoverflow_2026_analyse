@@ -54,6 +54,7 @@ def annees_pratique_mediane(df):
     return float(s.median()) if not s.empty else float("nan")
 
 
+# ---------- Expérience et usage de l'IA ----------
 
 ORDRE_EXP = [
     "Débutant (0-4 ans)", "Intermédiaire (5-9 ans)",
@@ -79,9 +80,10 @@ def repartition_experience(df):
 
 
 def utilise_ia(df):
-    """True si la personne utilise au moins un outil d'IA, False si « I don't use AI tools », NaN si non répondu."""
+    """True si la personne utilise au moins un outil d'IA, False si « I don't use AI tools », NaN si non répondu.
+    L'apostrophe du CSV est typographique (’), d'où le « . » dans le motif."""
     s = df["AISelect"].dropna().astype(str)
-    return (~s.str.contains("I don't use AI tools", regex=False)).reindex(df.index)
+    return (~s.str.contains(r"I don.t use AI tools", regex=True)).reindex(df.index)
 
 
 def croisement_ia(df, colonne):
@@ -93,3 +95,26 @@ def croisement_ia(df, colonne):
     res["mean"] = (res["mean"] * 100).round(1)
     res = res.rename(columns={"groupe": "Groupe", "size": "Effectif", "mean": "Part utilisateurs IA (%)"})
     return res.sort_values("Part utilisateurs IA (%)", ascending=False).reset_index(drop=True)
+
+
+def ajouter_ic(cr):
+    """Ajoute un intervalle de confiance à 95 % (approximation normale) à la part d'utilisateurs d'IA."""
+    t = cr.copy()
+    p = t["Part utilisateurs IA (%)"] / 100
+    marge = 1.96 * (p * (1 - p) / t["Effectif"]) ** 0.5 * 100
+    t["IC bas (%)"] = (t["Part utilisateurs IA (%)"] - marge).round(1)
+    t["IC haut (%)"] = (t["Part utilisateurs IA (%)"] + marge).round(1)
+    return t
+
+
+def matrice_ia(df, ligne, colonne, top=8):
+    """Part d'utilisateurs d'IA (%) pour chaque couple ligne × colonne. Cellules de moins de SEUIL_MIN masquées."""
+    base = pd.DataFrame({"l": df[ligne], "c": df[colonne], "ia": utilise_ia(df)}).dropna()
+    base["ia"] = base["ia"].astype(float)
+    lignes = base["l"].value_counts().head(top).index
+    base = base[base["l"].isin(lignes)]
+    g = base.groupby(["l", "c"], observed=True)["ia"].agg(["size", "mean"]).reset_index()
+    g = g[g["size"] >= SEUIL_MIN]
+    pivot = g.pivot(index="l", columns="c", values="mean") * 100
+    effectifs = g.pivot(index="l", columns="c", values="size")
+    return pivot.round(1), effectifs
