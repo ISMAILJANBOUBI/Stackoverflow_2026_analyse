@@ -10,10 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import data, population  # noqa: E402
 from src.axes import axe_3  # noqa: E402
-from ui_style import appliquer, hero  # noqa: E402
+from src.theme import appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir  # noqa: E402
 
 VIOLET = "#6841B8"
-PALETTE = ["#2B1757", "#6A3FBF", "#8D6DE0", "#B9A3EE", "#D9C8FF", "#F6F3FF"]
+# Même code couleur que l'Axe 1 : violets = favorable, oranges = défavorable
+PALETTE = ["#6841B8", "#9272D2", "#C1AFE8", "#F3A348", "#E47B55", "#D9D5E2"]
 
 # Traduction des libellés de profil (le CSV est en anglais)
 TRAD = {
@@ -58,7 +59,7 @@ def solde_fr(colonne):
     return s
 
 st.set_page_config(page_title="Axe 3 · Confiance", page_icon="◆", layout="wide")
-appliquer()
+appliquer_theme()
 
 st.markdown("""
 <style>
@@ -108,18 +109,13 @@ def barres(table):
     fig.update_yaxes(categoryorder="array", categoryarray=table["modalité"][::-1].tolist(), title="")
     fig.update_xaxes(title="% des répondants", ticksuffix=" %")
     fig.update_layout(margin=dict(l=10, r=30, t=10, b=10), height=max(300, 50 * len(table) + 80))
-    return fig
-
-
-def kpi(icone, couleur, valeur, libelle):
-    st.markdown(
-        f'<div class="kpi"><div class="kpi-icon" style="background:{couleur}">{icone}</div>'
-        f'<div><div class="kpi-val">{valeur}</div><div class="kpi-lab">{libelle}</div></div></div>',
-        unsafe_allow_html=True)
+    return style_figure(fig)
 
 
 # En-tête
-hero("Axe 3", "Confiance dans l'IA", "Peut-on confier son travail à l'intelligence artificielle ? Comment les développeurs perçoivent l'IA, lui font confiance et l'utilisent sur des tâches complexes.")
+entete("AXE 3 · ANALYSE 2026", "Axe 3 : Confiance dans l'IA",
+       "Peut-on confier son travail à l'IA ? Comment les développeurs la perçoivent, lui font confiance "
+       "et l'utilisent sur des tâches complexes.")
 st.caption(f"Zone : {zone} · Enquête 2026 · {MENTION}")
 
 
@@ -152,7 +148,7 @@ def graphe_confiance(t, ordre=None):
     fig.update_yaxes(title="")
     fig.update_xaxes(title="% qui font confiance (très ou plutôt confiant)", ticksuffix=" %")
     fig.update_layout(margin=dict(l=10, r=30, t=10, b=10), height=max(300, 40 * len(t) + 80))
-    return fig
+    return style_figure(fig)
 
 
 # Indicateurs clés
@@ -162,23 +158,24 @@ fav, _ = pct_de("AISentiment", {"Très favorable", "Favorable"})
 bien, _ = pct_de("AIComplex", {"Très bien", "Bien"})
 k1, k2, k3, k4 = st.columns(4)
 with k1:
-    kpi("●", "#6841B8", f"{conf:.0f} %", "font confiance (très ou plutôt confiant)")
+    carte_kpi("Confiance franche", f"{conf:.0f} %", "Très ou plutôt confiants", "#6841B8")
 with k2:
-    kpi("●", "#E8925A", f"{cond:.0f} %", "confiance si la réponse est vérifiable")
+    carte_kpi("Confiance sous condition", f"{cond:.0f} %", "Seulement si la réponse est vérifiable", "#F39B38")
 with k3:
-    kpi("●", "#3FAF7F", f"{fav:.0f} %", "ont une opinion favorable de l'IA")
+    carte_kpi("Opinion favorable", f"{fav:.0f} %", "Très favorables ou favorables à l'IA", "#9875E5")
 with k4:
-    kpi("●", "#8D6DE0", f"{bien:.0f} %", "jugent l'IA bien à très bien sur tâches complexes")
+    carte_kpi("Tâches complexes", f"{bien:.0f} %", "Jugent l'IA bien à très bien", "#6841B8")
 
-# Repères
-st.write("")
-r1, r2, r3 = st.columns(3)
 taille = max(len(df), 1)
-r1.metric("Répondants dans le périmètre", f"{len(df):,}".replace(",", " "))
-r2.metric("Ont répondu à la question de confiance", f"{n_conf:,}".replace(",", " "),
-          f"{100 * n_conf / taille:.0f} % du périmètre")
-r3.metric("Pays représentés", f"{df['Country'].nunique():,}".replace(",", " ")
-          if "Country" in df.columns else "—")
+r1, r2, r3 = st.columns(3)
+with r1:
+    carte_kpi("Répondants", f"{len(df):,}".replace(",", " "), "Répondants dans le périmètre", "#9875E5")
+with r2:
+    carte_kpi("Question de confiance", f"{n_conf:,}".replace(",", " "),
+                 f"Ont répondu, soit {100 * n_conf / taille:.0f} % du périmètre", "#6841B8")
+with r3:
+    carte_kpi("Pays représentés", f"{df['Country'].nunique():,}".replace(",", " ") if "Country" in df.columns else "—",
+                 "Pays des répondants", "#F39B38")
 
 st.write("")
 o1, o2, o3, o4 = st.tabs(["Vue d'ensemble", "Opinion et confiance", "Confiance selon le profil", "À retenir"])
@@ -205,7 +202,7 @@ with o1:
                               legend=dict(orientation="v", font=dict(size=12)))
             fig.add_annotation(text=f"<b>{fav:.0f} %</b><br>favorable", x=0.5, y=0.5,
                                xref="paper", yref="paper", showarrow=False, font=dict(size=18, color="#2B1757"))
-            st.plotly_chart(fig, key="a3_sent")
+            st.plotly_chart(style_figure(fig), key="a3_sent")
             st.caption(legende("AISentiment"))
             with st.expander("Voir les données"):
                 st.dataframe(tableau(table), hide_index=True)
@@ -227,7 +224,7 @@ with o2:
                          color_continuous_scale=["#F3EEFB", "#6841B8", "#2D1B59"],
                          labels=dict(x="Confiance", y="Opinion", color="%"))
         fig3.update_layout(margin=dict(l=10, r=10, t=10, b=10), height=380)
-        st.plotly_chart(fig3, key="a3_croise")
+        st.plotly_chart(style_figure(fig3), key="a3_croise")
         utiles = df[axe_3.recoder(df["AISentiment"], "AISentiment").notna()
                     & axe_3.recoder(df["AITrust"], "AITrust").notna()]
         st.caption(population.decrire(utiles, f"Répondants ({zone})", 2026, "AITrust").libelle())
@@ -278,17 +275,14 @@ with o3:
 
 # ---------- Onglet 4 : à retenir ----------
 with o4:
-    st.markdown("#### Ce qu'il faut retenir")
     table_conf, _ = axe_3.distribution(df, "AITrust")
     top = table_conf.sort_values("pct", ascending=False).iloc[0]
-    with st.container(border=True):
-        a, b, c = st.columns(3)
-        a.markdown(f'<div class="retenir-item">● <div>{fav:.0f} % ont une opinion favorable de l\'IA.</div></div>',
-                   unsafe_allow_html=True)
-        b.markdown(f'<div class="retenir-item">● <div>La réponse la plus citée sur la confiance est « {top["modalité"]} » ({top["pct"]:.0f} %).</div></div>',
-                   unsafe_allow_html=True)
-        c.markdown(f'<div class="retenir-item">● <div>{bien:.0f} % jugent l\'IA bien à très bien sur les tâches complexes.</div></div>',
-                   unsafe_allow_html=True)
+    bloc_retenir(
+        [(f"{fav:.0f} %", "ont une opinion favorable de l'IA.", "#6841B8"),
+         (f"{top['pct']:.0f} %", f"répondent « {top['modalité']} », la réponse la plus citée sur la confiance.", "#F39B38"),
+         (f"{conf:.0f} %", "seulement lui font confiance sans condition.", "#6841B8")],
+        f"L'IA est largement adoptée et jugée favorablement, mais la confiance reste conditionnée : "
+        f"{cond:.0f} % ne lui font confiance que si la réponse est vérifiable.")
 
     s_org = solde_fr("OrgSize")
     s_org = s_org[s_org["groupe"] != "Je ne sais pas"].sort_values("% confiants", ascending=False)
@@ -297,19 +291,13 @@ with o4:
         verdict = ("les intervalles de confiance ne se chevauchent pas : l'écart est statistiquement établi"
                    if axe_3.ecart_etabli(g_haut, g_bas)
                    else "les intervalles de confiance se chevauchent : l'écart n'est pas établi")
-        st.write("")
         st.markdown(
             f'<div class="retenir-item">● <div>Selon la taille de l\'organisation, la part de répondants qui font '
             f'confiance va de {g_bas["% confiants"]:.1f} % ({g_bas["groupe"]}) à {g_haut["% confiants"]:.1f} % '
             f'({g_haut["groupe"]}). Au seuil de 95 %, {verdict}. Il s\'agit d\'une association, non d\'une cause.</div></div>',
             unsafe_allow_html=True)
-
-    st.write("")
-    st.markdown(
-        f'<div class="callout">L\'IA est largement adoptée et jugée favorablement ({fav:.0f} %), mais la confiance reste '
-        f'conditionnée : {cond:.0f} % ne lui font confiance que si la réponse est vérifiable, et seuls {conf:.0f} % '
-        f'déclarent lui faire confiance sans condition.</div>',
-        unsafe_allow_html=True)
+    st.markdown(f'<div class="retenir-item">● <div>{bien:.0f} % jugent l\'IA bien à très bien sur les tâches complexes.</div></div>',
+                unsafe_allow_html=True)
 
 # ---------- Méthode ----------
 st.write("")

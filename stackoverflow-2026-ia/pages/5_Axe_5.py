@@ -7,12 +7,12 @@ import plotly.express as px
 import pandas as pd
 from src import data, population
 from src.axes import axe_5
-from ui_style import appliquer, hero
+from src.theme import appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir
 
 st.set_page_config(page_title="Axe 5 - Profil", layout="wide")
-appliquer()
-hero("Axe 5", "Profil des développeurs",
-     "Qui répond à l'enquête, depuis combien de temps il code, et comment ce profil se relie à l'usage de l'IA.")
+appliquer_theme()
+entete("AXE 5 · ANALYSE 2026", "Axe 5 : Profil des développeurs",
+       "Qui répond à l'enquête, depuis combien de temps il code, et comment ce profil se relie à l'usage de l'IA ?")
 
 VIOLET, VIOLET_2, VERT, ORANGE = "#6841B8", "#8D6DE0", "#3FAF7F", "#E8925A"
 
@@ -74,16 +74,7 @@ def barres(table, colonne, n=8):
     fig.update_traces(texttemplate="%{text} %", textposition="outside", cliponaxis=False)
     fig.update_layout(template="plotly_white", yaxis_title=None, xaxis_title="% des répondants",
                       height=max(260, 40 * len(t) + 80), margin=dict(l=10, r=40, t=10, b=10))
-    return fig
-
-
-def kpi(couleur, valeur, libelle):
-    st.markdown(
-        f"""<div style="background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 2px 10px rgba(43,23,87,.08);display:flex;gap:14px;align-items:center;">
-        <div style="width:44px;height:44px;min-width:44px;border-radius:50%;background:{couleur};display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;">●</div>
-        <div><div style="font-size:26px;font-weight:700;color:#2B1757;">{valeur}</div>
-        <div style="font-size:13px;color:#5b5470;">{libelle}</div></div></div>""",
-        unsafe_allow_html=True)
+    return style_figure(fig)
 
 
 @st.cache_data
@@ -111,14 +102,23 @@ exp_t, n_exp = axe_5.repartition_experience(df)
 cr = axe_5.ajouter_ic(axe_5.croisement_ia(df2, "Tranche"))
 
 # ---------- KPI ----------
-k1, k2, k3, k4 = st.columns(4)
-with k1: kpi(VIOLET, fmt(len(df)), "Répondants dans le périmètre")
-with k2: kpi(VIOLET_2, f"{part_j:.1f} %" if n_age else "n.d.", "Âgés de 18 à 34 ans")
-with k3: kpi(VERT, f"{part_s:.1f} %" if part_s == part_s else "n.d.", "Salariés")
-with k4: kpi(ORANGE, f"{part_ia:.1f} %" if len(ia) else "n.d.", f"Utilisent un outil d'IA (base : {fmt(len(ia))})")
-k5, k6 = st.columns(2)
-with k5: kpi(VIOLET, f"{med:.0f} ans" if med == med else "n.d.", "Médiane des années de pratique du code")
-with k6: kpi(VERT, fr(age_t.iloc[0]["Age"]) if len(age_t) else "n.d.", "Tranche d'âge la plus représentée")
+k1, k2, k3 = st.columns(3)
+with k1:
+    carte_kpi("Répondants", fmt(len(df)), "Répondants dans le périmètre", VIOLET)
+with k2:
+    carte_kpi("Utilisateurs d'IA", f"{part_ia:.1f} %" if len(ia) else "n.d.",
+                 f"Utilisent au moins un outil d'IA (base : {fmt(len(ia))})", ORANGE)
+with k3:
+    carte_kpi("Jeunes développeurs", f"{part_j:.1f} %" if n_age else "n.d.", "Âgés de 18 à 34 ans", VIOLET_2)
+k4, k5, k6 = st.columns(3)
+with k4:
+    carte_kpi("Salariés", f"{part_s:.1f} %" if part_s == part_s else "n.d.", "Statut professionnel « salarié »", VERT)
+with k5:
+    carte_kpi("Expérience médiane", f"{med:.0f} ans" if med == med else "n.d.",
+                 "Médiane des années de pratique du code", VIOLET)
+with k6:
+    carte_kpi("Âge le plus fréquent", fr(age_t.iloc[0]["Age"]) if len(age_t) else "n.d.",
+                 "Tranche d'âge la plus représentée", VIOLET_2)
 
 # ---------- Onglets ----------
 t1, t2, t3, t4 = st.tabs(["Qui sont-ils ?", "Expérience", "Expérience et IA", "À retenir"])
@@ -131,7 +131,7 @@ with t1:
     fig = px.bar(age_fr, x="Age", y="Part (%)", text="Part (%)", color_discrete_sequence=[VIOLET])
     fig.update_traces(texttemplate="%{text} %", textposition="outside", cliponaxis=False)
     fig.update_layout(template="plotly_white", xaxis_title=None, yaxis_title="% des répondants", height=340)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(style_figure(fig), width="stretch")
     c1, c2 = st.columns(2)
     for col, colonne, titre in ((c1, "Employment", "Statut professionnel"), (c2, "Education", "Niveau d'études")):
         table, n = axe_5.distribution(df, colonne)
@@ -166,7 +166,7 @@ with t2:
         fig = px.histogram(annees, nbins=50, color_discrete_sequence=[VIOLET_2])
         fig.update_layout(template="plotly_white", xaxis_title="Années de pratique (plafonnées à 50)",
                           yaxis_title="Répondants", showlegend=False, height=340)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(style_figure(fig), width="stretch")
         st.caption("Les pics réguliers (5, 10, 15, 20 ans…) suggèrent que beaucoup de répondants arrondissent leur réponse.")
 
 with t3:
@@ -184,7 +184,7 @@ with t3:
         bas = max(0, float(t["IC bas (%)"].min()) - 5)
         fig.update_layout(template="plotly_white", xaxis_title=None, yaxis_title="% d'utilisateurs d'IA",
                           yaxis_range=[bas, 100], height=360, margin=dict(l=10, r=20, t=10, b=10))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(style_figure(fig), width="stretch")
         st.caption(f"Attention : l'axe vertical commence à {bas:.0f} % pour rendre les écarts visibles. "
                    "Effectifs : " + " · ".join(f"{g} : {fmt(int(e))}" for g, e in zip(t["Groupe"], t["Effectif"])))
     st.markdown("#### Quels rôles utilisent l'IA, selon l'expérience ?")
@@ -197,34 +197,39 @@ with t3:
                         labels=dict(x="Tranche d'expérience", y="Rôle", color="% utilisateurs IA"))
         fig.update_traces(textfont=dict(color="white", size=13))
         fig.update_layout(template="plotly_white", height=max(320, 42 * len(piv) + 120))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(style_figure(fig), width="stretch")
         st.caption("Part (%) d'utilisateurs d'IA par rôle (8 plus fréquents) et tranche d'expérience. "
                    "Cases vides : moins de 30 répondants.")
     else:
         st.info("Effectifs insuffisants pour cette matrice.")
 
 with t4:
-    st.markdown("#### Ce qu'il faut retenir")
+    chiffres = []
+    if part_ia == part_ia:
+        chiffres.append((f"{part_ia:.1f} %", "des répondants utilisent au moins un outil d'IA.", "#6841B8"))
     if len(age_t):
-        st.markdown(f"- La tranche d'âge la plus représentée est « {fr(age_t.iloc[0]['Age'])} » "
-                    f"({age_t.iloc[0]['Part (%)']} % des répondants ayant indiqué leur âge).")
+        chiffres.append((f"{age_t.iloc[0]['Part (%)']} %",
+                         f"ont {fr(age_t.iloc[0]['Age'])}, la tranche d'âge la plus représentée.", "#6841B8"))
     if n_exp:
         top = exp_t.sort_values("Part (%)").iloc[-1]
-        st.markdown(f"- La tranche d'expérience la plus fréquente est « {top['Tranche']} » "
-                    f"({top['Part (%)']} % des répondants ayant indiqué leur nombre d'années).")
-    if part_ia == part_ia:
-        st.markdown(f"- {part_ia:.1f} % des répondants ayant répondu à la question déclarent utiliser au moins un outil d'IA.")
+        chiffres.append((f"{top['Part (%)']} %", f"sont « {top['Tranche']} » en programmation.", "#F39B38"))
+    message = "L'usage de l'IA est répandu chez tous les profils de développeurs."
+    detail = ""
     if len(cr) >= 2:
         hi, lo = cr.iloc[0], cr.iloc[-1]
         ecart = hi["Part utilisateurs IA (%)"] - lo["Part utilisateurs IA (%)"]
-        if hi["IC bas (%)"] <= lo["IC haut (%)"]:
-            verdict = "les intervalles de confiance se chevauchent : l'écart n'est pas établi"
-        else:
-            verdict = "les intervalles de confiance ne se chevauchent pas : l'écart est statistiquement établi, mais reste modeste"
-        st.markdown(f"- Selon la tranche d'expérience, la part d'utilisateurs d'IA va de "
-                    f"{lo['Part utilisateurs IA (%)']} % ({lo['Groupe']}) à {hi['Part utilisateurs IA (%)']} % ({hi['Groupe']}), "
-                    f"soit {ecart:.1f} points d'écart. Au seuil de 95 %, {verdict}. "
-                    "L'usage de l'IA est donc répandu à tous les niveaux d'expérience. Il s'agit d'une association, non d'une cause.")
+        etabli = hi["IC bas (%)"] > lo["IC haut (%)"]
+        message = (f"Débutants comme expérimentés utilisent l'IA : l'écart entre tranches d'expérience "
+                   f"n'est que de {ecart:.1f} points" + (", statistiquement établi mais modeste." if etabli
+                                                        else ", et il n'est pas statistiquement établi."))
+        verdict = ("les intervalles de confiance ne se chevauchent pas : l'écart est statistiquement établi, mais reste modeste"
+                   if etabli else "les intervalles de confiance se chevauchent : l'écart n'est pas établi")
+        detail = (f"Selon la tranche d'expérience, la part d'utilisateurs d'IA va de "
+                  f"{lo['Part utilisateurs IA (%)']} % ({lo['Groupe']}) à {hi['Part utilisateurs IA (%)']} % ({hi['Groupe']}). "
+                  f"Au seuil de 95 %, {verdict}. Il s'agit d'une association, non d'une cause.")
+    bloc_retenir(chiffres, message)
+    if detail:
+        st.markdown(f'<div class="retenir-item">● <div>{detail}</div></div>', unsafe_allow_html=True)
 
 with st.expander("Méthode, population et limites"):
     st.markdown(
