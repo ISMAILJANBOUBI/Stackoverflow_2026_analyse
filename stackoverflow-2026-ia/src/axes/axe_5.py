@@ -118,3 +118,19 @@ def matrice_ia(df, ligne, colonne, top=8):
     pivot = g.pivot(index="l", columns="c", values="mean") * 100
     effectifs = g.pivot(index="l", columns="c", values="size")
     return pivot.round(1), effectifs
+
+
+def part_utilisateurs_ia(df):
+    """(% d'utilisateurs d'au moins un outil d'IA, effectif ayant répondu à AISelect)."""
+    ia = utilise_ia(df).dropna().astype(float)
+    return (ia.mean() * 100 if len(ia) else float("nan")), len(ia)
+
+
+# Variables proposées au lecteur pour croiser l'usage de l'IA (réponse unique uniquement)
+CROISEMENTS_IA = {
+    "Tranche": "Tranche d'expérience",
+    "Age": "Tranche d'âge",
+    "Role": "Rôle principal",
+    "Education": "Niveau d'études",
+    "OrgSize": "Taille de l'entreprise",
+}

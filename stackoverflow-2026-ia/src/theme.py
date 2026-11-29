@@ -1,4 +1,4 @@
-"""Habillage commun repris de l'Axe 1 : bandeau lavande, graphiques transparents, bloc « À retenir »."""
+"""Habillage commun repris de l'Axe 1 et filtre de périmètre partagé entre les pages des axes 3 et 5."""
 import streamlit as st
 
 TEXTE = "#30205E"
@@ -6,7 +6,7 @@ GRILLE = "#EAE3F7"
 
 CSS = """
 <style>
-.block-container {padding-top: 0.8rem !important; padding-bottom: 0.3rem !important;}
+.block-container {padding-top: 3.5rem !important; padding-bottom: 0.3rem !important;}
 div[data-testid="stVerticalBlock"] {gap: 0.5rem !important;}
 [data-testid="stMetricValue"] {font-size: 28px !important; color: #30205E;}
 [data-testid="stCaptionContainer"] p {font-size: 11px !important;}
@@ -27,6 +27,22 @@ h4 {color: #30205E;}
 .retenir-item {display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #30205E; line-height: 1.5;}
 </style>
 """
+
+
+def perimetre_france():
+    """Bouton « France seulement » dont l'état est gardé dans st.session_state,
+    pour que le périmètre choisi reste le même d'une page d'axe à l'autre."""
+    if "perimetre_france" not in st.session_state:
+        st.session_state["perimetre_france"] = False
+    # La clé du widget est réinitialisée par Streamlit quand on change de page :
+    # on la recopie depuis la clé persistante avant d'afficher le bouton.
+    st.session_state["_bouton_france"] = st.session_state["perimetre_france"]
+
+    def _memoriser():
+        st.session_state["perimetre_france"] = st.session_state["_bouton_france"]
+
+    return st.sidebar.toggle("France seulement", key="_bouton_france", on_change=_memoriser,
+                             help="Restreint toutes les figures aux répondants résidant en France.")
 
 
 def appliquer_theme():
