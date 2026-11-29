@@ -140,3 +140,64 @@ def part_modalites(df: pd.DataFrame, colonne: str, modalites: set[str]) -> tuple
     recodees = recoder(df[colonne], colonne).dropna()
     n = len(recodees)
     return (100 * recodees.isin(modalites).mean() if n else np.nan), n
+
+
+def repartition_par_groupe(df: pd.DataFrame, groupe: str, colonne: str = "AITrust",
+                           min_n: int = 30) -> tuple[pd.DataFrame, pd.Series]:
+    """Répartition complète (%) des réponses recodées de `colonne` dans chaque groupe (chaque ligne = 100 %).
+    Renvoie (tableau groupes × modalités, effectif par groupe) ; groupes de moins de min_n écartés."""
+    d = pd.DataFrame({"h": recoder(df[colonne], colonne), "g": df[groupe]}).dropna()
+    tailles = d["g"].value_counts()
+    tailles = tailles[tailles >= min_n]
+    d = d[d["g"].isin(tailles.index)]
+    if d.empty:
+        return pd.DataFrame(columns=ORDRE[colonne]), tailles
+    tab = pd.crosstab(d["g"], d["h"], normalize="index") * 100
+    return tab.reindex(columns=ORDRE[colonne]).fillna(0), tailles
+
+
+# ---------- Comparaisons et exploration ----------
+
+def part_par_groupe(df: pd.DataFrame, colonne: str, modalites: set[str], groupe: str,
+                    min_n: int = 30) -> pd.DataFrame:
+    """Pour chaque groupe : effectif ayant répondu, % dans `modalites`, intervalle de confiance à 95 %."""
+    d = pd.DataFrame({"h": recoder(df[colonne], colonne), "g": df[groupe]}).dropna()
+    lignes = []
+    for nom, sous in d.groupby("g", observed=True):
+        n = len(sous)
+        if n < min_n:
+            continue
+        pct = 100 * sous["h"].isin(modalites).mean()
+        bas, haut = intervalle(pct, n)
+        lignes.append({"groupe": str(nom), "n": n, "pct": pct, "IC bas": bas, "IC haut": haut})
+    return pd.DataFrame(lignes, columns=["groupe", "n", "pct", "IC bas", "IC haut"])
+
+
+def comparer_zones(df_a: pd.DataFrame, df_b: pd.DataFrame,
+                   indicateurs: dict[str, tuple[str, set[str]]]) -> pd.DataFrame:
+    """Compare deux périmètres (ex. Monde et France) sur des indicateurs {libellé: (colonne, modalités)}.
+    Chaque ligne donne le % et l'intervalle de confiance des deux zones, et si l'écart est établi."""
+    lignes = []
+    for libelle, (colonne, modalites) in indicateurs.items():
+        pa, na = part_modalites(df_a, colonne, modalites)
+        pb, nb = part_modalites(df_b, colonne, modalites)
+        ba, ha = intervalle(pa, na)
+        bb, hb = intervalle(pb, nb)
+        lignes.append({"indicateur": libelle, "pct A": pa, "n A": na, "IC bas A": ba, "IC haut A": ha,
+                       "pct B": pb, "n B": nb, "IC bas B": bb, "IC haut B": hb,
+                       "écart établi": bool(nb and na and (bb > ha or ba > hb))})
+    return pd.DataFrame(lignes)
+
+
+def controle_recodage(df: pd.DataFrame) -> pd.DataFrame:
+    """Pour chaque question recodée : nombre de réponses, nombre non reconnues et exemples.
+    Une réponse non reconnue n'est jamais perdue en silence : elle apparaît ici."""
+    lignes = []
+    for colonne in RECODAGE:
+        if colonne not in df.columns:
+            continue
+        brut = df[colonne].dropna()
+        non = brut[recoder(brut, colonne).isna()]
+        lignes.append({"question": colonne, "réponses": len(brut), "non reconnues": len(non),
+                       "exemples non reconnus": " | ".join(non.astype(str).unique()[:3])})
+    return pd.DataFrame(lignes)

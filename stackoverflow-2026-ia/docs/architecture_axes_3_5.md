@@ -14,7 +14,13 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 | Expérience en programmation | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `tranche_experience`, `repartition_experience`, `annees_pratique_mediane` |
 | Usage de l'IA selon le profil (filtre au choix) | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `utilise_ia`, `part_utilisateurs_ia`, `croisement_ia`, `ajouter_ic`, `CROISEMENTS_IA` |
 | Matrice rôle × expérience | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `matrice_ia` |
-| Habillage, cartes KPI, bloc « À retenir », filtre de périmètre | les deux pages | `src/theme.py` | `appliquer_theme`, `entete`, `carte_kpi`, `style_figure`, `bloc_retenir`, `perimetre_france` |
+| Jauges, sunburst de la confiance, bulles opinion × confiance par profil | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `part_modalites`, `part_par_groupe` |
+| Répartition complète par groupe (barres empilées à 100 %) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `repartition_par_groupe`, `repartition_croisee` |
+| France vs Monde (graphique en haltères avec IC) | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `comparer_zones` |
+| Explorer : carte de chaleur profil × indicateurs, seuil réglable | les deux pages | `src/axes/axe_3.py`, `src/axes/axe_5.py` | `part_par_groupe`, `outils_par_groupe` |
+| Radar des outils d'IA selon l'expérience | `pages/5_Axe_5.py` | `src/axes/axe_5.py` | `indicateurs_outils`, `outils_par_groupe`, `OUTILS_IA` |
+| Contrôle du recodage | `pages/3_Axe_3.py` | `src/axes/axe_3.py` | `controle_recodage` |
+| Habillage, cartes KPI, jauges, encadrés, bloc « À retenir », filtre de périmètre | les deux pages | `src/theme.py` | `appliquer_theme`, `entete`, `carte_kpi`, `jauge`, `encadre`, `style_figure`, `bloc_retenir`, `perimetre_france` |
 | Population sous chaque figure | les deux pages | `src/population.py` (socle commun) | `decrire(...).libelle()` |
 
 ## Circulation des données
@@ -33,6 +39,8 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
   - `perimetre_france` : périmètre choisi (Monde ou France), partagé entre les pages des axes 3 et 5. La clé du bouton (`_bouton_france`) est recopiée depuis cette valeur à chaque affichage, parce que Streamlit efface l'état d'un widget quand on change de page.
   - `a3_profil` : profil choisi dans l'axe 3.
   - `a5_croisement` : variable croisée avec l'usage de l'IA dans l'axe 5.
+  - `a3_vue_profil`, `a3_quadrant`, `a3_zones`, `a3_explorer_profil`, `a3_explorer_seuil` : choix d'affichage de l'axe 3.
+  - `a5_zones`, `a5_explorer_profil`, `a5_explorer_seuil` : choix d'affichage de l'axe 5.
 
 ## Choix de méthode
 
@@ -48,7 +56,7 @@ Responsable : Ayoub CHABBA. Ce document complète l'architecture générale du p
 
 - `tests/test_axe_3.py` : recodage, distributions, part de confiance, solde par groupe.
 - `tests/test_axe_5.py` : parts d'âge et de salariés, médiane, réponses multiples.
-- `tests/test_axes_3_5_complements.py` : intervalles de confiance, apostrophe typographique, seuil de 30 répondants, tranches d'expérience.
+- `tests/test_axes_3_5_complements.py` : intervalles de confiance, apostrophe typographique, seuil de 30 répondants, tranches d'expérience, répartitions croisées, comparaison France / Monde, outils d'IA, contrôle du recodage.
 
 ## Exploration
 

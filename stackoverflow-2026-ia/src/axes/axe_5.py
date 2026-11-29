@@ -134,3 +134,93 @@ CROISEMENTS_IA = {
     "Education": "Niveau d'études",
     "OrgSize": "Taille de l'entreprise",
 }
+
+
+def repartition_croisee(df, ligne, colonne, ordre_colonnes=None, min_n=SEUIL_MIN):
+    """Répartition (%) de `colonne` dans chaque groupe de `ligne` (chaque ligne = 100 %).
+    Renvoie (tableau, effectif par groupe) ; groupes de moins de min_n répondants écartés."""
+    d = pd.DataFrame({"l": df[ligne], "c": df[colonne]}).dropna()
+    tailles = d["l"].value_counts()
+    tailles = tailles[tailles >= min_n]
+    d = d[d["l"].isin(tailles.index)]
+    if d.empty:
+        return pd.DataFrame(), tailles
+    tab = pd.crosstab(d["l"], d["c"], normalize="index") * 100
+    if ordre_colonnes:
+        tab = tab.reindex(columns=[c for c in ordre_colonnes if c in tab.columns])
+    return tab, tailles
+
+
+# ---------- Outils d'IA, comparaisons et exploration ----------
+
+OUTILS_IA = {
+    "General-purpose AI chat tools": "Chats IA généralistes",
+    "AI coding assistants or coding agents": "Assistants de code",
+    "AI agents or automated workflows": "Agents / workflows",
+    "Internal AI tools built by my company": "Outils internes",
+}
+
+
+def _intervalle(pct, n):
+    """Intervalle de confiance à 95 % d'une part en % (approximation normale)."""
+    if not n:
+        return float("nan"), float("nan")
+    p = pct / 100
+    marge = 1.96 * (p * (1 - p) / n) ** 0.5 * 100
+    return max(0.0, pct - marge), min(100.0, pct + marge)
+
+
+def indicateurs_outils(df):
+    """Tableau booléen par répondant ayant répondu à AISelect : utilise chaque outil, et au moins un outil."""
+    s = df["AISelect"].dropna().astype(str)
+    res = pd.DataFrame(index=s.index)
+    res["Au moins un outil d'IA"] = ~s.str.contains(r"I don.t use AI tools", regex=True)
+    for brut, libelle in OUTILS_IA.items():
+        res[libelle] = s.str.contains(brut, regex=False)
+    return res
+
+
+def outils_par_groupe(df, groupe, min_n=SEUIL_MIN):
+    """% d'utilisateurs de chaque outil d'IA dans chaque groupe (groupes de moins de min_n écartés).
+    Renvoie (tableau groupes × outils en %, effectif par groupe)."""
+    ind = indicateurs_outils(df)
+    g = df.loc[ind.index, groupe]
+    ind = ind[g.notna()]
+    g = g[g.notna()]
+    tailles = g.value_counts()
+    tailles = tailles[tailles >= min_n]
+    garder = g.isin(tailles.index)
+    if not garder.any():
+        return pd.DataFrame(), tailles
+    tab = ind[garder].groupby(g[garder], observed=True).mean() * 100
+    return tab, tailles
+
+
+def comparer_zones(df_a, df_b):
+    """Compare deux périmètres (ex. Monde et France) sur les indicateurs de profil et d'usage de l'IA.
+    Chaque ligne : % et intervalle de confiance des deux zones, et si l'écart est établi."""
+    def mesures(d):
+        res = {}
+        p, n = part_jeunes(d)
+        res["18-34 ans"] = (p, n)
+        emp = d["Employment"].dropna().astype(str)
+        res["Salariés"] = ((emp.str.split(";").apply(lambda l: "Employed" in [x.strip() for x in l]).mean() * 100)
+                           if len(emp) else float("nan"), len(emp))
+        tr = tranche_experience(d).dropna()
+        res["Débutants (0-4 ans)"] = ((tr == ORDRE_EXP[0]).mean() * 100 if len(tr) else float("nan"), len(tr))
+        res["Expérimentés (20 ans et +)"] = ((tr == ORDRE_EXP[3]).mean() * 100 if len(tr) else float("nan"), len(tr))
+        ind = indicateurs_outils(d)
+        for col in ind.columns:
+            res[col] = (ind[col].mean() * 100 if len(ind) else float("nan"), len(ind))
+        return res
+    a, b = mesures(df_a), mesures(df_b)
+    lignes = []
+    for libelle in a:
+        pa, na = a[libelle]
+        pb, nb = b[libelle]
+        ba, ha = _intervalle(pa, na)
+        bb, hb = _intervalle(pb, nb)
+        lignes.append({"indicateur": libelle, "pct A": pa, "n A": na, "IC bas A": ba, "IC haut A": ha,
+                       "pct B": pb, "n B": nb, "IC bas B": bb, "IC haut B": hb,
+                       "écart établi": bool(na and nb and (bb > ha or ba > hb))})
+    return pd.DataFrame(lignes)

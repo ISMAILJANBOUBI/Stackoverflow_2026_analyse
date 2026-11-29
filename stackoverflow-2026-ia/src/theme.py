@@ -91,3 +91,25 @@ def bloc_retenir(chiffres, message):
         f'<div style="font-size:13px;font-weight:600;line-height:1.6;">{message}</div></div>'
         '</div></div>',
         unsafe_allow_html=True)
+
+
+def encadre(texte):
+    """Encadré d'interprétation sous un graphique (fond bleu-lavande, comme l'Axe 4)."""
+    st.markdown(
+        f'<div style="background:#EEF2FF;border-left:4px solid #6841B8;border-radius:10px;padding:12px 16px;'
+        f'color:#30205E;font-size:13px;line-height:1.55;margin:6px 0 10px 0;">{texte}</div>',
+        unsafe_allow_html=True)
+
+
+def jauge(valeur, titre, couleur="#6841B8"):
+    """Jauge semi-circulaire de 0 à 100 % pour un pourcentage clé."""
+    import plotly.graph_objects as go
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number", value=valeur,
+        number={"suffix": " %", "valueformat": ".0f", "font": {"size": 34, "color": couleur}},
+        title={"text": titre, "font": {"size": 13, "color": TEXTE}},
+        gauge={"axis": {"range": [0, 100], "ticksuffix": " %", "tickfont": {"size": 9}},
+               "bar": {"color": couleur, "thickness": 0.8}, "bgcolor": "#F1EAFF", "borderwidth": 0}))
+    fig.update_layout(height=220, margin=dict(l=25, r=25, t=50, b=5),
+                      paper_bgcolor="rgba(0,0,0,0)", font=dict(family="Arial", color=TEXTE))
+    return fig
