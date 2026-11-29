@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import data, population  # noqa: E402
 from src.axes import axe_3  # noqa: E402
-from src.theme import appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir  # noqa: E402
+from src.theme import perimetre_france, appliquer_theme, entete, carte_kpi, style_figure, bloc_retenir  # noqa: E402
 
 VIOLET = "#6841B8"
 # Même code couleur que l'Axe 1 : violets = favorable, oranges = défavorable
@@ -85,16 +85,18 @@ except (FileNotFoundError, ValueError) as erreur:
     st.error(str(erreur))
     st.stop()
 
-france = st.sidebar.toggle("France seulement")
+france = perimetre_france()
 df = population.filtrer_france(brut) if france else brut
 zone = "France" if france else "Monde"
 MENTION = population.MENTION_VOLONTAIRES
 
 
 def pct_de(colonne, modalites):
-    recodees = axe_3.recoder(df[colonne], colonne).dropna()
-    n = len(recodees)
-    return (100 * recodees.isin(modalites).mean() if n else float("nan")), n
+    return axe_3.part_modalites(df, colonne, modalites)
+
+
+def fmt_n(n):
+    return f"{int(n):,}".replace(",", " ")
 
 
 def legende(colonne):
@@ -259,8 +261,10 @@ with o3:
                 affiche = solde_p.nlargest(15, "n_groupe") if profil == "Country" else solde_p
                 st.plotly_chart(graphe_confiance(affiche, ORDRE_PROFIL.get(profil)), key="a3_profil_fig")
                 note = "15 pays les plus représentés · " if profil == "Country" else ""
-                st.caption(f"Répondants ({zone}) · Enquête 2026 · {disponibles[profil]} · {note}"
-                           "groupes de 30 répondants ou plus · trait noir = intervalle de confiance à 95 %.")
+                base_profil = df[axe_3.recoder(df["AITrust"], "AITrust").notna() & df[profil].notna()]
+                st.caption(population.decrire(base_profil, f"Répondants ({zone})", 2026, "AITrust").libelle())
+                st.caption(f"{disponibles[profil]} · {note}groupes affichés : {fmt_n(affiche['n_groupe'].sum())} "
+                           "répondants · groupes de 30 répondants ou plus · trait noir = intervalle de confiance à 95 %.")
                 tri = affiche.sort_values("% confiants", ascending=False)
                 haut, bas = tri.iloc[0], tri.iloc[-1]
                 if len(tri) >= 2:
