@@ -1,6 +1,7 @@
 """Axe 4 — Utilité perçue et freins : vues et filtres (Streamlit).
 
-
+Toute la logique de calcul est dans src/axes/axe_4.py ; cette page ne fait qu'appeler
+ces fonctions, traduire les libellés, dessiner les figures et afficher la population.
 """
 import sys
 from pathlib import Path
@@ -53,7 +54,7 @@ st.set_page_config(page_title="Axe 4 · Utilité et freins", page_icon="◆", la
 appliquer_theme()
 
 
-
+# ---------------------------------------------------------------- données (cache)
 @st.cache_data(show_spinner="Chargement de l'enquête…")
 def charger():
     return data.charger_reponses(2026)
@@ -65,7 +66,7 @@ except (FileNotFoundError, ValueError) as erreur:
     st.error(str(erreur))
     st.stop()
 
-
+# ---------------------------------------------------------------- filtres (session)
 france = perimetre_france()  # partagé avec les autres pages via st.session_state["perimetre_france"]
 df = population.filtrer_france(brut) if france else brut
 zone = "France" if france else "Monde"
@@ -74,6 +75,7 @@ exclure_na = st.sidebar.toggle(
     help="Activé : l'utilité d'une tâche est calculée seulement sur ceux qui font cette tâche.")
 
 
+# ---------------------------------------------------------------- aides d'affichage
 def fr(v):
     return TRAD.get(str(v), str(v))
 
@@ -191,7 +193,7 @@ def voir_donnees(t):
         st.dataframe(t.round(1), hide_index=True)
 
 
-
+# ---------------------------------------------------------------- calculs de la page
 utilite = axe_4.synthese_utilite(df, exclure_na)
 satisfaction = axe_4.synthese_satisfaction(df)
 erreurs, n_disruption = axe_4.erreurs_couteuses(df)
@@ -207,7 +209,7 @@ if utilite["n_tâche"].sum() == 0:
 plus_utile, moins_utile = utilite.iloc[0], utilite.iloc[-1]
 frein_1 = erreurs.iloc[0] if len(erreurs) else None
 
-
+# ---------------------------------------------------------------- en-tête et indicateurs
 entete("AXE 4 · ANALYSE 2026", "Axe 4 : Utilité perçue et freins",
        "À quoi l'IA sert-elle vraiment aux développeurs, et qu'est-ce qui les freine ?")
 st.caption(f"Zone : {zone} · Enquête 2026 · {population.MENTION_VOLONTAIRES}")
@@ -229,7 +231,7 @@ st.write("")
 o1, o2, o3, o4, o5, o6 = st.tabs(["Utilité par tâche", "Utilité et satisfaction", "Freins",
                                   "Selon le profil", "France vs reste du monde", "À retenir"])
 
-
+# ================================================================ 1. utilité
 with o1:
     st.markdown("#### Pour quelles tâches l'IA est-elle jugée utile ?")
     ordre = utilite["tâche"].tolist()
@@ -253,7 +255,7 @@ with o1:
                    if exclure_na else "Base : tous les répondants, « Non applicable » compris."))
     voir_donnees(utilite)
 
-
+# ================================================================ 2. satisfaction
 with o2:
     st.markdown("#### Utile, est-ce aussi plus agréable ?")
     c1, c2 = st.columns([1.15, 1])
@@ -283,7 +285,7 @@ with o2:
                 "Ce sont des associations, pas des causes.")
     voir_donnees(satisfaction)
 
-
+# ================================================================ 3. freins
 with o3:
     st.markdown("#### Qu'est-ce qui freine les développeurs ?")
     c1, c2 = st.columns([1.35, 1])
@@ -342,6 +344,7 @@ with o3:
         if not role.empty:
             st.dataframe(role.round(1), hide_index=True)
 
+# ================================================================ 4. profils
 with o4:
     st.markdown("#### L'utilité perçue et les freins varient-ils selon le profil ?")
     with st.container(border=True):
@@ -372,7 +375,7 @@ with o4:
                             f"({haut['groupe']}). {verdict}"
                             + (" 12 groupes les plus représentés." if profil in ("Country", "Industry") else ""))
             voir_donnees(t)
-
+# ================================================================ 5. France vs monde
 with o5:
     st.markdown("#### Les répondants en France se distinguent-ils ?")
     st.caption("Cet onglet compare toujours la France au reste du monde, quel que soit le filtre de périmètre.")
@@ -405,7 +408,7 @@ with o5:
                 "aucun écart n'est établi : les intervalles de confiance se chevauchent pour tous les indicateurs."))
             voir_donnees(comp)
 
-
+# ================================================================ 6. à retenir
 with o6:
     impl_u = utilite.set_index("tâche")["% utile"].get("Implémentation", float("nan"))
     raisons_tout, _ = axe_4.raisons_evitement(df)
@@ -420,7 +423,7 @@ with o6:
         f"{moins_utile['tâche'].lower()}. Deux freins coexistent : la qualité ({frein_txt} est l'erreur la plus "
         f"coûteuse) et la réticence ({fmt(pct_evite)} disent éviter l'IA, d'abord par {raison_1}).")
 
-
+# ---------------------------------------------------------------- méthode
 with st.expander("Méthode, recodage et contrôles"):
     st.markdown(
         "- **Questions** : `AIImpact_1..7` (utilité par tâche), `AISat_1..7` (satisfaction), `Disruption` "
