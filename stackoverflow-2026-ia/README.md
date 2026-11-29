@@ -23,7 +23,7 @@ pytest
 | Axe | Sujet | Branche | Responsable |
 |---|---|---|---|
 | 1 | Utilisation de l'IA | axe-1 | |
-| 2 | Outils d'IA | axe-2 | |
+| 2 | Outils d'IA | axe-2-outils | Badr BOUKH |
 | 3 | Confiance | axe-3 | Ayoub CHABBA |
 | 4 | Utilité perçue et freins | axe-4 | |
 | 5 | Profil des utilisateurs | axe-5 | |
