@@ -60,3 +60,64 @@ def test_tranches_experience():
     assert list(t[:5]) == ["Débutant (0-4 ans)", "Débutant (0-4 ans)", "Intermédiaire (5-9 ans)",
                            "Confirmé (10-19 ans)", "Expérimenté (20 ans et +)"]
     assert pd.isna(t.iloc[5])  # valeur non numérique exclue
+
+
+def test_repartition_par_groupe_lignes_a_100():
+    df = pd.DataFrame({
+        "AITrust": ["Yes, including important tasks", "I do not trust it"] * 20 + ["Not sure"] * 5,
+        "Age": ["A"] * 40 + ["B"] * 5,
+    })
+    tab, tailles = axe_3.repartition_par_groupe(df, "Age")
+    assert list(tab.index) == ["A"] and tailles["A"] == 40
+    assert round(tab.loc["A"].sum(), 6) == 100
+
+
+def test_repartition_croisee_ordre_et_seuil():
+    df = pd.DataFrame({"Age": ["X"] * 30 + ["Y"] * 3, "Tranche": ["b", "a"] * 15 + ["a"] * 3})
+    tab, tailles = axe_5.repartition_croisee(df, "Age", "Tranche", ordre_colonnes=["a", "b"])
+    assert list(tab.columns) == ["a", "b"] and list(tab.index) == ["X"]
+    assert tab.loc["X", "a"] == 50
+
+
+def test_part_par_groupe_et_seuil():
+    df = pd.DataFrame({"AITrust": ["Yes, including important tasks"] * 10 + ["I do not trust it"] * 30 + ["Not sure"] * 5,
+                       "Age": ["A"] * 40 + ["B"] * 5})
+    res = axe_3.part_par_groupe(df, "AITrust", axe_3.CONFIANCE, "Age")
+    assert list(res["groupe"]) == ["A"] and res.loc[0, "pct"] == 25.0
+    assert res.loc[0, "IC bas"] < 25 < res.loc[0, "IC haut"]
+
+
+def test_comparer_zones_axe3():
+    monde = pd.DataFrame({"AITrust": ["Yes, including important tasks"] * 500 + ["I do not trust it"] * 500})
+    france = pd.DataFrame({"AITrust": ["Yes, including important tasks"] * 100 + ["I do not trust it"] * 400})
+    res = axe_3.comparer_zones(monde, france, {"Confiance": ("AITrust", axe_3.CONFIANCE)})
+    assert res.loc[0, "pct A"] == 50 and res.loc[0, "pct B"] == 20 and res.loc[0, "écart établi"]
+
+
+def test_controle_recodage_signale_les_inconnues():
+    df = pd.DataFrame({"AITrust": ["I do not trust it", "réponse inconnue"]})
+    res = axe_3.controle_recodage(df)
+    ligne = res[res["question"] == "AITrust"].iloc[0]
+    assert ligne["réponses"] == 2 and ligne["non reconnues"] == 1
+
+
+def test_outils_par_groupe():
+    df = pd.DataFrame({
+        "AISelect": ["General-purpose AI chat tools;AI coding assistants or coding agents"] * 20
+                    + ["I don’t use AI tools"] * 20 + [None] * 5,
+        "Age": ["A"] * 45,
+    })
+    tab, tailles = axe_5.outils_par_groupe(df, "Age")
+    assert tailles["A"] == 40
+    assert tab.loc["A", "Au moins un outil d'IA"] == 50 and tab.loc["A", "Assistants de code"] == 50
+    assert tab.loc["A", "Outils internes"] == 0
+
+
+def test_comparer_zones_axe5():
+    base = {"Age": ["25-34 years old"] * 100, "Employment": ["Employed"] * 100, "YearsCode": ["3"] * 100}
+    monde = pd.DataFrame({**base, "AISelect": ["General-purpose AI chat tools"] * 100})
+    france = pd.DataFrame({**base, "AISelect": ["I don’t use AI tools"] * 100})
+    res = axe_5.comparer_zones(monde, france).set_index("indicateur")
+    assert res.loc["Au moins un outil d'IA", "pct A"] == 100 and res.loc["Au moins un outil d'IA", "pct B"] == 0
+    assert res.loc["Au moins un outil d'IA", "écart établi"]
+    assert not res.loc["18-34 ans", "écart établi"]
