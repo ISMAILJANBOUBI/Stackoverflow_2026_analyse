@@ -158,3 +158,17 @@ def test_controle_recodage_rien_perdu():
     c = axe_4.controle_recodage(df).set_index("question")
     assert c.loc["AIImpact_1", "non reconnues"] == 1
     assert c.loc["AIAvoid", "non reconnues"] == 0
+
+
+def test_comparer_profil_groupes_disjoints():
+    df = pd.DataFrame({"AIImpact_2": [U] * 40 + [PU] * 40, "Age": ["A"] * 40 + ["B"] * 40})
+    c = axe_4.comparer_profil(df, df["Age"] == "A", ["utile_2"]).iloc[0]
+    assert c["% profil"] == 100 and c["% autres"] == 0
+    assert c["n profil"] == 40 and c["n autres"] == 40
+    assert c["écart établi"]
+
+
+def test_comparer_profil_petit_groupe_jamais_etabli():
+    df = pd.DataFrame({"AIImpact_2": [U] * 10 + [PU] * 100, "Age": ["A"] * 10 + ["B"] * 100})
+    c = axe_4.comparer_profil(df, df["Age"] == "A", ["utile_2"]).iloc[0]
+    assert not c["écart établi"]  # moins de 30 répondants dans le profil

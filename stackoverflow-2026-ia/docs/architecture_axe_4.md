@@ -19,16 +19,24 @@ Les 7 tâches (même ordre dans `AIImpact` et `AISat`) : 1 Conception, 2 Implém
 
 ## Fonctionnalités et fichiers
 
-| Fonctionnalité (onglet) | Logique : `src/axes/axe_4.py` | Vue : `pages/4_Axe_4.py` |
-| --- | --- | --- |
-| Indicateurs clés | `synthese_utilite`, `erreurs_couteuses`, `part_evite` | cartes `carte_kpi` |
-| 1. Utilité par tâche | `synthese_utilite`, `utilite_par_tache`, `ic95` | radar `radar_utilite` + carte de chaleur `carte_chaleur` |
-| 2. Utilité et satisfaction | `satisfaction_par_tache`, `synthese_satisfaction`, `utilite_vs_satisfaction` | barres divergentes `barres_divergentes` + graphique à bulles |
-| 3. Freins | `erreurs_couteuses`, `raisons_evitement`, `role_ia`, `ia_cause_travail` | treemap `treemap_erreurs`, anneau, barres empilées |
-| 4. Selon le profil | `INDICATEURS`, `indicateurs_disponibles`, `indicateur_par_groupe`, `tranche_experience`, `ecart_etabli` | 3 filtres + graphique en sucettes `sucette` avec IC |
-| 5. France vs reste du monde | `comparer_france_monde`, `valeur_indicateur` | points avec IC |
-| 6. À retenir | réutilise les résultats ci-dessus | `bloc_retenir` |
-| Méthode et contrôles | `controle_recodage`, `non_reconnus` | tableau dans un expander |
+Style commun de l'application (`entete`, `carte_kpi`, `style_figure`, `bloc_retenir` de `src/theme.py`).
+Un onglet par thème, deux graphiques par onglet, et **aucun graphique en barres** (il y en a déjà beaucoup
+dans les autres axes) : chaque graphique a un type différent.
+
+| Onglet | Graphique | Logique : `src/axes/axe_4.py` | Type |
+| --- | --- | --- | --- |
+| (en haut) | 4 cartes KPI | `synthese_utilite`, `synthese_satisfaction`, `erreurs_couteuses`, `part_evite` | `carte_kpi` |
+| Utilité | Utilité perçue selon la tâche | `synthese_utilite` | radar |
+| Utilité | Utile et agréable ? | `utilite_vs_satisfaction` | nuage à bulles en 4 quadrants |
+| Freins | Erreurs qui coûtent le plus de temps | `erreurs_couteuses` | treemap |
+| Freins | Qui évite l'IA, et pourquoi ? | `evitement` | sunburst (évite / n'évite pas, puis raisons) |
+| Travail & France | L'IA a-t-elle changé la difficulté du travail ? | `ia_cause_travail` | deux jauges |
+| Travail & France | La France se distingue-t-elle ? | `comparer_france_monde` | haltères avec IC |
+| Explorer | Profils × indicateurs | `indicateur_par_groupe`, `tranche_experience` | carte de chaleur (3 thèmes au choix) |
+| À retenir | 3 chiffres et message | résultats ci-dessus | `bloc_retenir` |
+| (en bas) | Méthode et contrôles | `controle_recodage` | expander |
+
+`comparer_profil` et `ecart_etabli` restent disponibles dans la logique et testés.
 
 ## Circulation des données
 
@@ -44,7 +52,7 @@ data/survey_results_public_2026.csv        (téléchargé par scripts/download_d
 
 ## Mise en page
 
-Toutes les figures passent par `compacter()` (hauteur commune de 340 px, marges serrées) et les figures d'un onglet sont posées côte à côte (`st.columns`) : chaque onglet tient sur un écran. Les tableaux de données sont repliés dans des expanders « Voir les données ».
+**Un onglet par thème, deux graphiques côte à côte par onglet** (Utilité · Freins · Travail & France · Explorer · À retenir). Toutes les figures passent par `compact()` (hauteur commune `H = 360` px, marges serrées) puis `style_figure()` du thème commun, pour que chaque onglet tienne sur un écran.
 
 ## Cache et session
 
@@ -53,8 +61,7 @@ Toutes les figures passent par `compacter()` (hauteur commune de 340 px, marges 
 - **Session** (`st.session_state`) :
   - `perimetre_france` : périmètre partagé avec les autres axes (fonction commune de `src/theme.py`).
   - `a4_exclure_na` : exclure ou non « Non applicable » du calcul d'utilité.
-  - `a4_sens` : facteurs « plus facile » ou « plus difficile ».
-  - `a4_indicateur`, `a4_profil`, `a4_min_n` : choix de l'onglet « Selon le profil ».
+  - `a4_famille`, `a4_profil`, `a4_min_n` : thème, profil et effectif minimal de la carte de chaleur.
   - `a4_comparaison` : indicateurs comparés entre la France et le reste du monde.
 
 ## Choix de méthode
@@ -82,10 +89,10 @@ Toutes les figures passent par `compacter()` (hauteur commune de 340 px, marges 
 
 ## Tests
 
-`tests/test_axe_4.py` (21 tests, données fictives avec les libellés réels de 2026) : recodages et leurs pièges,
+`tests/test_axe_4.py` (23 tests, données fictives avec les libellés réels de 2026) : recodages et leurs pièges,
 réponse inconnue signalée, base avec ou sans « Non applicable », sommes à 100 %, solde, choix multiples,
 évitement, rôle de l'IA, seuil de 30, indicateur par répondant, France / reste du monde, IC de Wilson,
-tranches d'expérience, contrôle du recodage.
+tranches d'expérience, contrôle du recodage, comparaison d'un profil aux autres.
 
 ## Exploration
 

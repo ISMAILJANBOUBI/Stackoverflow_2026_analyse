@@ -467,3 +467,21 @@ def controle_recodage(df: pd.DataFrame) -> pd.DataFrame:
         for col in colonnes_presentes(df, prefixe, facteurs).values():
             ajouter(col, df[col], ROLE_IA)
     return pd.DataFrame(lignes, columns=["question", "réponses", "non reconnues", "exemples non reconnus"])
+
+
+# ================================================================== 6. « Et vous ? » : un profil face aux autres
+def comparer_profil(df: pd.DataFrame, masque: pd.Series, cles: list[str]) -> pd.DataFrame:
+    """Pour chaque indicateur : % dans le profil choisi (masque vrai), % chez tous les autres répondants,
+    écart en points et « écart établi » (IC 95 % disjoints). Les deux groupes sont disjoints."""
+    masque = masque.fillna(False).astype(bool)
+    profil, autres = df[masque], df[~masque]
+    lignes = []
+    for cle in cles:
+        pp, npf = valeur_indicateur(profil, cle)
+        pa, na = valeur_indicateur(autres, cle)
+        bp, ba = ic95(pp, npf), ic95(pa, na)
+        etabli = bool(npf >= SEUIL_MIN and na > 0 and (bp[0] > ba[1] or bp[1] < ba[0]))
+        lignes.append({"indicateur": INDICATEURS[cle][0], "cle": cle, "% profil": pp, "n profil": npf,
+                       "% autres": pa, "n autres": na, "écart (pts)": pp - pa, "écart établi": etabli})
+    return pd.DataFrame(lignes, columns=["indicateur", "cle", "% profil", "n profil", "% autres", "n autres",
+                                         "écart (pts)", "écart établi"])
