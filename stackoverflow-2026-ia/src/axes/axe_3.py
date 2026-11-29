@@ -133,3 +133,10 @@ def croisement(df: pd.DataFrame, ligne: str, colonne: str) -> pd.DataFrame:
     d = pd.DataFrame({"l": recoder(df[ligne], ligne), "c": recoder(df[colonne], colonne)}).dropna()
     tab = pd.crosstab(d["l"], d["c"], normalize="index") * 100
     return tab.reindex(index=ORDRE[ligne], columns=ORDRE[colonne]).fillna(0)
+
+
+def part_modalites(df: pd.DataFrame, colonne: str, modalites: set[str]) -> tuple[float, int]:
+    """(% des répondants dont la réponse recodée est dans `modalites`, effectif ayant répondu)."""
+    recodees = recoder(df[colonne], colonne).dropna()
+    n = len(recodees)
+    return (100 * recodees.isin(modalites).mean() if n else np.nan), n
