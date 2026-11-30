@@ -22,16 +22,15 @@ GRIS = "#9A93AD"
 FREQ_COULEURS = {"Tous les jours": VIOLET_PROFOND, "Chaque semaine": VIOLET_2, "Mensuel ou rarement": "#D9C8FF"}
 TOP = 10
 
-st.set_page_config(page_title="Axe 2 · Outils d'IA", page_icon="◆", layout="wide")
+st.set_page_config(page_title="Axe 2 · Outils d'IA", layout="wide")
 appliquer()
 
 st.markdown("""
 <style>
-.kpi {display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 4px 18px rgba(75,31,143,.10);min-height:96px;}
-.kpi-icon {width:52px;height:52px;min-width:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;font-weight:700;}
+.kpi {background:#fff;border-radius:18px;border-left:6px solid;padding:16px 18px;box-shadow:0 4px 18px rgba(75,31,143,.10);min-height:96px;}
 .kpi-val {font-size:28px;font-weight:800;color:#2B1757;line-height:1.1;}
 .kpi-lab {font-size:13px;color:#5b5470;}
-.retenir-item {display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#2B1757;line-height:1.5;margin-bottom:8px;}
+.retenir-item {border-left:3px solid #8D6DE0;padding-left:12px;font-size:14px;color:#2B1757;line-height:1.5;margin-bottom:8px;}
 .callout {background:#2B1757;color:#fff;border-radius:16px;padding:18px 20px;font-size:15px;line-height:1.6;}
 .focus {background:#FFF4EC;border-left:5px solid #E8925A;border-radius:12px;padding:14px 18px;color:#2B1757;font-size:14px;line-height:1.5;}
 </style>
@@ -63,10 +62,10 @@ def legende(colonne, n=None):
     return population.Population(f"Répondants ({zone}) ayant répondu à la question", 2026, n).libelle()
 
 
-def kpi(icone, couleur, valeur, libelle):
+def kpi(couleur, valeur, libelle):
     st.markdown(
-        f'<div class="kpi"><div class="kpi-icon" style="background:{couleur}">{icone}</div>'
-        f'<div><div class="kpi-val">{valeur}</div><div class="kpi-lab">{libelle}</div></div></div>',
+        f'<div class="kpi" style="border-left-color:{couleur}">'
+        f'<div class="kpi-val">{valeur}</div><div class="kpi-lab">{libelle}</div></div>',
         unsafe_allow_html=True)
 
 
@@ -87,6 +86,41 @@ def barres_h(table, x, y, couleurs=None, titre_x="% des répondants", hover=None
     fig.update_yaxes(categoryorder="array", categoryarray=table[y][::-1].tolist(), title="")
     fig.update_xaxes(title=titre_x, ticksuffix=" %")
     return mise_en_page(fig, max(300, 38 * len(table) + 80))
+
+
+def fig_role(carte, tailles, hauteur):
+    """Matrice famille de rôles × outil -> heatmap (une cellule = % de la famille citant l'outil)."""
+    lignes = [f"{f} <span style='color:{GRIS}'>· n = " + f"{tailles[f]:,}".replace(",", " ") + "</span>"
+              for f in carte.index]
+    fig = go.Figure(go.Heatmap(
+        z=carte.values, x=[c.replace(" ", "<br>", 1) for c in carte.columns], y=lignes, zmin=0, zmax=100,
+        colorscale=[[0, "#F4EFFF"], [0.5, VIOLET_2], [1, VIOLET_PROFOND]], showscale=False,
+        text=[[f"{v:.0f}" for v in ligne] for ligne in carte.values], texttemplate="%{text} %",
+        textfont=dict(size=12), xgap=2, ygap=2,
+        hovertemplate="%{y}<br>%{x} : %{z:.1f} %<extra></extra>"))
+    fig.update_yaxes(autorange="reversed", title="", gridcolor="rgba(0,0,0,0)")
+    fig.update_xaxes(side="top", title="", tickangle=0, tickfont=dict(size=11), gridcolor="rgba(0,0,0,0)")
+    return mise_en_page(fig, hauteur)
+
+
+def fig_experience(exp, hauteur):
+    """Séquence ordonnée de tranches d'expérience -> courbe avec IC 95 % (pas de taille de bulle)."""
+    ticks = [t.split("(")[1].rstrip(")").replace(" et +", "+") + f"<br><span style='color:{GRIS}'>n = "
+             + f"{n:,}".replace(",", " ") + "</span>" for t, n in zip(exp["tranche"], exp["n"])]
+    bas = max(0, exp["IC bas"].min() - 8)
+    haut = min(100, exp["IC haut"].max() + 8)
+    fig = go.Figure(go.Scatter(
+        x=ticks, y=exp["pct"], mode="lines+markers+text",
+        line=dict(color=VIOLET, width=2.5), marker=dict(size=9, color=VIOLET, line=dict(color="white", width=1.5)),
+        error_y=dict(type="data", symmetric=False, array=exp["IC haut"] - exp["pct"],
+                     arrayminus=exp["pct"] - exp["IC bas"], color=LAVANDE, thickness=1.5, width=5),
+        text=exp["pct"].map(lambda v: f"<b>{fmt(v)} %</b>"), textposition="top right", cliponaxis=False,
+        customdata=exp[["n", "IC bas", "IC haut"]],
+        hovertemplate="%{y:.1f} % (IC 95 % : %{customdata[1]:.1f}–%{customdata[2]:.1f})"
+                      "<br>n = %{customdata[0]}<extra></extra>"))
+    fig.update_yaxes(title="% quotidien", ticksuffix=" %", range=[bas, haut], nticks=5)
+    fig.update_xaxes(title="", type="category", tickangle=0, tickfont=dict(size=11))
+    return mise_en_page(fig, hauteur)
 
 
 def fmt(v, dec=0):
@@ -112,14 +146,14 @@ numero1 = outils_code.iloc[0] if len(outils_code) else None
 
 k1, k2, k3, k4 = st.columns(4)
 with k1:
-    kpi("⌁", VIOLET, f"{fmt(quotidien)} %", "des utilisateurs d'assistants de code s'en servent chaque jour")
+    kpi(VIOLET, f"{fmt(quotidien)} %", "des utilisateurs d'assistants de code s'en servent chaque jour")
 with k2:
-    kpi("★", ORANGE, f'<span style="font-size:22px">{numero1["outil"]}</span>' if numero1 is not None else "—",
+    kpi(ORANGE, f'<span style="font-size:22px">{numero1["outil"]}</span>' if numero1 is not None else "—",
         f"assistant de code n°1 ({fmt(numero1['pct'])} % des répondants)" if numero1 is not None else "")
 with k3:
-    kpi("▦", "#3FAF7F", fmt(mediane), "outils d'IA utilisés par semaine (médiane)")
+    kpi("#3FAF7F", fmt(mediane), "outils d'IA utilisés par semaine (médiane)")
 with k4:
-    kpi("⇄", VIOLET_2, f"{fmt(pct_change)} %", "ont changé d'outil d'IA dans l'année")
+    kpi(VIOLET_2, f"{fmt(pct_change)} %", "ont changé d'outil d'IA dans l'année")
 
 st.write("")
 r1, r2, r3 = st.columns(3)
@@ -201,58 +235,38 @@ with o2:
         st.caption("Taille des bulles : nombre d'utilisateurs. En haut à droite : outils à la fois très répandus "
                    "et qui retiennent leurs utilisateurs. " + MENTION)
 
-    c1, c2 = st.columns([1.35, 1])
+    # ------------------------------------------------ rôle (matrice -> heatmap) et expérience (séquence -> courbe)
+    st.markdown("#### Selon le rôle et l'expérience")
+    carte, tailles = axe_2.outils_par_role(df, top=6, min_n=30)
+    exp = axe_2.quotidien_par_experience(df)
+    hauteur = 34 * max(len(carte), 4) + 90          # même hauteur pour les deux graphiques côte à côte
+    c1, c2 = st.columns([1.5, 1])
     with c1:
         with st.container(border=True):
-            st.markdown("**Quels assistants de code selon le rôle ?**")
-            carte, tailles = axe_2.outils_par_role(df, top=6, min_n=30)
+            st.markdown("**Assistants de code cités, par famille de rôles**")
             if carte.empty:
                 st.info("Effectifs trop faibles pour comparer les rôles sur ce périmètre.")
             else:
-                etiquettes = [f"{f}<br><span style='font-size:11px;color:#81769B'>n = "
-                              + f"{tailles[f]:,}".replace(",", " ") + "</span>" for f in carte.index]
-                fig = go.Figure(go.Heatmap(
-                    z=carte.values, x=[c.replace(" ", "<br>") for c in carte.columns], y=etiquettes, zmin=0, zmax=100,
-                    colorscale=[[0, "#F4EFFF"], [0.5, VIOLET_2], [1, VIOLET_PROFOND]],
-                    text=[[f"{v:.0f} %" for v in ligne] for ligne in carte.values], texttemplate="%{text}",
-                    textfont=dict(size=13), xgap=3, ygap=3,
-                    colorbar=dict(title="", ticksuffix=" %", thickness=12, len=0.9),
-                    hovertemplate="%{y}<br>%{x} : %{z:.1f} %<extra></extra>"))
-                fig.update_yaxes(autorange="reversed", title="")
-                fig.update_xaxes(side="top", title="", tickangle=0)
-                st.plotly_chart(mise_en_page(fig, 70 * len(carte) + 90), key="a2_role")
-                st.caption(f"Lecture : part des répondants de chaque famille de rôles qui citent l'outil. "
-                           f"Familles regroupées par nos soins à partir de la colonne Role ; familles de moins "
-                           f"de 30 répondants écartées. {MENTION}")
-                with st.expander("Voir les données"):
-                    st.dataframe(carte.round(1).assign(**{"Répondants": tailles}))
+                st.plotly_chart(fig_role(carte, tailles, hauteur), key="a2_role")
+                st.caption("Lecture : % de la famille (ligne) qui cite l'outil (colonne) ; plusieurs réponses "
+                           "possibles. Familles regroupées par nos soins (colonne Role), < 30 répondants écartées.")
     with c2:
         with st.container(border=True):
-            st.markdown("**Usage quotidien des assistants de code selon l'expérience**")
-            exp = axe_2.quotidien_par_experience(df)
+            st.markdown("**Usage quotidien selon l'expérience**")
             if exp.empty:
                 st.info("Effectifs trop faibles sur ce périmètre.")
             else:
-                taille = 14 + 22 * (exp["n"] / exp["n"].max()) ** 0.5
-                fig = go.Figure(go.Scatter(
-                    x=exp["tranche"].str.extract(r"\((.*)\)")[0].str.replace(" et +", "+", regex=False), y=exp["pct"], mode="markers+text",
-                    marker=dict(size=taille, color=VIOLET_2, opacity=0.45, line=dict(color=VIOLET, width=1.5)),
-                    text=exp["pct"].map(lambda v: f"  <b>{fmt(v, 1)} %</b>"), textposition="middle right",
-                    cliponaxis=False,
-                    error_y=dict(type="data", symmetric=False, array=exp["IC haut"] - exp["pct"],
-                                 arrayminus=exp["pct"] - exp["IC bas"], color=VIOLET_PROFOND, thickness=2, width=8),
-                    customdata=exp[["n", "IC bas", "IC haut"]],
-                    hovertemplate="%{x}<br>%{y:.1f} % (IC 95 % : %{customdata[1]:.1f}–%{customdata[2]:.1f})"
-                                  "<br>n = %{customdata[0]}<extra></extra>"))
-                fig.update_yaxes(title="% d'usage quotidien", ticksuffix=" %", range=[0, 100])
-                fig.update_xaxes(title="Années de pratique du code (YearsCode)", tickangle=0,
-                                 range=[-0.5, len(exp) - 0.2])
-                st.plotly_chart(mise_en_page(fig, 70 * 6 + 90), key="a2_exp")
-                st.caption("Base : utilisateurs d'assistants de code (AIFreq_1) ; taille des bulles = effectif ; "
-                           "trait = intervalle de confiance à 95 %. Mêmes tranches d'expérience que l'axe 5. "
-                           + MENTION)
-                with st.expander("Voir les données"):
-                    st.dataframe(exp.round(1), hide_index=True)
+                st.plotly_chart(fig_experience(exp, hauteur), key="a2_exp")
+                st.caption("Base : utilisateurs d'assistants de code (AIFreq_1). Barres : IC 95 %. "
+                           "Axe vertical resserré sur les valeurs. Tranches YearsCode de l'axe 5.")
+    st.caption(MENTION)
+    with st.expander("Voir les données (rôle et expérience)"):
+        d1, d2 = st.columns([1.5, 1])
+        if not carte.empty:
+            d1.dataframe(carte.round(1).assign(**{"Répondants": tailles}))
+        if not exp.empty:
+            d2.dataframe(exp.round(1), hide_index=True)
+
 # ---------------------------------------------------------------- onglet 3 : modèles & France
 with o3:
     c1, c2 = st.columns(2)
@@ -374,7 +388,7 @@ with o5:
     points.append(f"Spécificité française : Mistral AI est cité par {fmt(mistral['% France'])} % des répondants "
                   f"en France contre {fmt(mistral['% Reste du monde'])} % ailleurs.")
     for p in points:
-        st.markdown(f'<div class="retenir-item">● <div>{p}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="retenir-item">{p}</div>', unsafe_allow_html=True)
     st.write("")
     st.markdown(
         '<div class="callout">Pour le commanditaire : l\'outil d\'IA est devenu un équipement standard du développeur, '
