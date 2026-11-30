@@ -44,8 +44,8 @@ matrice → carte de chaleur. Pas de distribution ni de série temporelle dans c
 
 ```
 data/survey_results_public_2026.csv        (téléchargé par scripts/download_data.py, jamais versionné)
-  -> src/data.py : charger_reponses(2026)  (vérifie présence et taille : pas un pointeur Git LFS)
-  -> pages/4_Axe_4.py : charger()          (@st.cache_data : lu une seule fois)
+  -> src/data.py : load_survey_data()      (vérifie la présence des fichiers ; @st.cache_data : lu une seule fois)
+  -> pages/4_Axe_4.py : charger()          (garde les réponses, compatible avec l'ancien charger_reponses)
   -> src/theme.py : perimetre_france()     (France ou Monde, gardé dans st.session_state)
   -> src/population.py : filtrer_france()
   -> src/axes/axe_4.py                     (recodage, parts, IC 95 % : DataFrames pandas)
@@ -58,7 +58,7 @@ data/survey_results_public_2026.csv        (téléchargé par scripts/download_d
 
 ## Cache et session
 
-- **Cache** (`@st.cache_data`) : le chargement du CSV. Les calculs de l'axe prennent quelques
+- **Cache** (`@st.cache_data`) : le chargement du CSV, dans `src/data.py` (`load_survey_data`). Les calculs de l'axe prennent quelques
   dizaines de millisecondes, ils ne sont pas mis en cache.
 - **Session** (`st.session_state`) :
   - `perimetre_france` : périmètre partagé avec les autres axes (fonction commune de `src/theme.py`).
