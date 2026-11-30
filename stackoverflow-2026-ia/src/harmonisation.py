@@ -45,3 +45,5 @@ def preparer_donnees_categorielle(df, colonne):
 
     return resultat.reset_index(drop=True)
 
+
+

@@ -9,6 +9,40 @@ from src.axes.axe_1 import (preparer_aiuse, preparer_aidaily,preparer_frequences
 from src.components import afficher_carte_graphique, afficher_kpi
 from src.axes.axe_1 import (calculer_taux_adoption_aiuse,calculer_taux_usage_quotidien_ai,calculer_taux_sentiment_favorable_ai)
 
+# set_page_config doit être la toute première commande Streamlit
+st.set_page_config(
+    page_title="Axe 1 — Utilisation de l'IA",
+    layout="wide"
+)
+
+# HAUTEURS DES GRAPHES (en pixels) : à baisser si la page dépasse votre écran
+HAUT_DONUT = 215
+HAUT_ADOPTION = 215
+HAUT_FREQ_SENTIMENT = 270
+
+
+
+def kpi_compact(titre, valeur, sous_titre, couleur):
+    """Indicateur sur trois lignes (titre, valeur, précision) : environ 75 px de haut."""
+    st.markdown(
+        f'<div style="background:#FFFFFF;border:1px solid #E6DDF6;border-left:5px solid {couleur};border-radius:12px;padding:8px 14px;">'
+        f'<div style="font-size:12px;font-weight:600;color:#665487;">{titre}</div>'
+        f'<div style="font-size:24px;font-weight:800;color:{couleur};line-height:1.15;">{valeur}</div>'
+        f'<div style="font-size:11px;color:#6B5F86;line-height:1.3;">{sous_titre}</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+
+def couper(texte):
+    """Coupe un libellé en deux lignes pour éviter les étiquettes inclinées."""
+    mots = texte.split()
+    if len(mots) < 2:
+        return texte
+    milieu = (len(mots) + 1) // 2
+    return " ".join(mots[:milieu]) + "<br>" + " ".join(mots[milieu:])
+
+
 st.markdown("""
 <style>
 
@@ -35,11 +69,6 @@ div[data-testid="stVerticalBlock"] {
 
 </style>
 """, unsafe_allow_html=True)
-
-st.set_page_config(
-    page_title="Axe 1 — Utilisation de l'IA",
-    layout="wide"
-)
 
 
 # HEADER  AXE 1
@@ -150,12 +179,60 @@ h3 {
 [data-testid="stCaptionContainer"] {
     margin-bottom: 0 !important;
 }
+
+/* ---- Mise en page « une seule page » ---- */
+div[data-testid="stToolbar"], div[data-testid="stDecoration"], footer {
+    display: none !important;
+}
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+.block-container {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.2rem !important;
+    max-width: 1500px;
+}
+div[data-testid="stVerticalBlock"] {
+    gap: 0.3rem !important;
+}
+
+/* En-tête sur une seule ligne */
+.header-axe {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 8px 20px !important;
+    margin-bottom: 2px !important;
+}
+.header-axe .header-badge,
+.header-axe .header-title,
+.header-axe .header-subtitle {
+    margin: 0 !important;
+}
+.header-title {
+    font-size: 22px !important;
+}
+
+/* Indicateurs plus bas : valeur réduite, petite courbe décorative masquée */
+[data-testid="stMetricValue"] {
+    font-size: 22px !important;
+}
+div[data-testid="stMarkdownContainer"] svg[viewBox="0 0 320 30"] {
+    display: none;
+}
+h4 {
+    font-size: 14px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
 </style>
 
 <div class="header-axe">
 <div class="header-badge">AXE 1 · ANALYSE 2026</div>
 <div class="header-title">Axe 1 : Utilisation de l'IA</div>
 <div class="header-subtitle">Comment les développeurs intègrent-ils l'IA dans leur travail ?</div>
+</div>
 
 """, unsafe_allow_html=True)
 
@@ -170,11 +247,11 @@ taux_usage_quotidien = calculer_taux_usage_quotidien_ai(df)
 # Calcul du KPI opinion favorable envers l'IA
 taux_sentiment_favorable = calculer_taux_sentiment_favorable_ai(df)
 
-# Affichage du KPI
-col1, col2, col3, col4 = st.columns(4)
+# Affichage du KPI (3 indicateurs : 3 colonnes)
+col1, col2, col3 = st.columns(3)
 
 with col1:
-    afficher_kpi(
+    kpi_compact(
         titre="Adoption de l'IA",
         valeur=f"{taux_adoption} %",
         sous_titre="Organisations utilisant l'IA",
@@ -182,14 +259,14 @@ with col1:
     )
 
 with col2:
-    afficher_kpi(
+    kpi_compact(
         titre="Usage quotidien de l'IA",
         valeur=f"{taux_usage_quotidien} %",
         sous_titre="Utilisent l'IA au moins 1 h par jour",
         couleur="#9875E5"
     )
 with col3:
-    afficher_kpi(
+    kpi_compact(
         titre="Opinion favorable envers l'IA",
         valeur=f"{taux_sentiment_favorable} %",
         sous_titre="Opinions favorables parmi les opinions exprimées",
@@ -202,10 +279,6 @@ with col3:
 # Préparation des données du graphique
 donnees = preparer_aiuse(df)
 
-col_donut_adoption, col_graph_adoption = st.columns(
-    [1, 1],
-    gap="medium"
-)
 
 # DISPOSITION — DONUT + ADOPTION COTE A COTE
 
@@ -243,7 +316,7 @@ with col_donut_adoption:
     fig_daily.add_annotation(
         text=(
             f"<b>{taux_usage_quotidien}%</b>"
-            "<br><span style='font-size:12px'>"
+            "<br><span style='font-size:10px'>"
             "Utilisent l'IA<br>au moins 1 h par jour"
             "</span>"
         ),
@@ -251,7 +324,7 @@ with col_donut_adoption:
         y=0.5,
         showarrow=False,
         font=dict(
-            size=24,
+            size=18,
             color="#30205E",
             family="Arial"
         )
@@ -261,7 +334,7 @@ with col_donut_adoption:
         textposition="inside",
         texttemplate="%{percent:.1%}",
         textfont=dict(
-            size=11,
+            size=10,
             color="white"
         ),
         hole=0.72,
@@ -275,12 +348,12 @@ with col_donut_adoption:
 
     fig_daily.update_layout(
         showlegend=False,
-        height=300,
+        height=HAUT_DONUT,
         margin=dict(
             l=0,
             r=0,
-            t=10,
-            b=10
+            t=4,
+            b=4
         ),
         paper_bgcolor="rgba(0,0,0,0)"
     )
@@ -306,7 +379,7 @@ with col_donut_adoption:
             st.markdown(
                 f"""
                 <div style="display:flex; align-items:center; gap:8px;
-                            margin:10px 0;">
+                            margin:4px 0;">
                     <div style="width:10px; height:10px; border-radius:3px;
                                 background-color:{couleur}; flex-shrink:0;"></div>
                     <div style="flex:1; font-size:12px;">
@@ -374,7 +447,7 @@ with col_graph_adoption:
         ),
 
         showlegend=False,
-        height=300,
+        height=HAUT_ADOPTION,
 
         font=dict(
             family="Arial",
@@ -387,8 +460,8 @@ with col_graph_adoption:
         margin=dict(
             l=10,
             r=30,
-            t=45,
-            b=30
+            t=30,
+            b=20
         ),
     )
 
@@ -454,13 +527,35 @@ with col_freq:
         gridcolor="#EAE3F7",
         zeroline=False
     ),
-    legend_title="Fréquence",
-    height=400,
-    margin=dict(l=10, r=10, t=35, b=35),
+    legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1,
+                font=dict(size=10), title_text=""),
+    height=HAUT_FREQ_SENTIMENT,
+    margin=dict(l=10, r=10, t=44, b=25),
     font=dict(family="Arial", color="#30205E"),
     plot_bgcolor="rgba(0,0,0,0)",
     paper_bgcolor="rgba(0,0,0,0)"
 )
+
+    ordre_outils = [
+        "Outils IA internes",
+        "Agents IA / workflows",
+        "Chats IA généralistes",
+        "Assistants de codage IA"
+    ]
+    fig_freq.update_traces(
+        texttemplate="%{y:.0f}%",
+        textposition="outside",
+        textangle=0,
+        textfont=dict(size=10),
+        cliponaxis=False
+    )
+    fig_freq.update_xaxes(
+        tickmode="array",
+        tickvals=ordre_outils,
+        ticktext=[couper(o) for o in ordre_outils],
+        tickangle=0,
+        tickfont=dict(size=10)
+    )
 
     st.plotly_chart(
         fig_freq,
@@ -528,7 +623,7 @@ with col_sentiment:
 
     yaxis=dict(
         ticksuffix="%",
-        dtick=5,
+        dtick=10,
         range=[0, 40],
         showgrid=True,
         gridcolor="#EAE3F7",
@@ -536,12 +631,28 @@ with col_sentiment:
     ),
 
     showlegend=False,
-    height=400,
-    margin=dict(l=10, r=20, t=35, b=35),
+    height=HAUT_FREQ_SENTIMENT,
+    margin=dict(l=10, r=20, t=30, b=25),
     font=dict(family="Arial", color="#30205E"),
     plot_bgcolor="rgba(0,0,0,0)",
     paper_bgcolor="rgba(0,0,0,0)"
 )
+
+    ordre_sentiment = [
+        "Ne sait pas",
+        "Très défavorable",
+        "Plutôt défavorable",
+        "Neutre",
+        "Plutôt favorable",
+        "Très favorable"
+    ]
+    fig_sentiment.update_xaxes(
+        tickmode="array",
+        tickvals=ordre_sentiment,
+        ticktext=[couper(o) for o in ordre_sentiment],
+        tickangle=0,
+        tickfont=dict(size=10)
+    )
 
     st.plotly_chart(
         fig_sentiment,
@@ -560,45 +671,44 @@ donnees_4h = donnees_daily[
 taux_4h = donnees_4h["Pourcentage"].sum()
 
 html_retenir = f"""
-<div style="background:linear-gradient(110deg,#F2ECFC,#E8DDF8);border-radius:18px;padding:25px;margin:25px 0;">
+<div style="background:linear-gradient(110deg,#F2ECFC,#E8DDF8);border-radius:14px;padding:10px 18px;margin:4px 0 0;">
 
-<div style="font-size:20px;font-weight:700;color:#30205E;margin-bottom:25px;">
+<div style="font-size:15px;font-weight:700;color:#30205E;margin-bottom:4px;">
  À retenir
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:20px;align-items:center;">
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:12px;align-items:center;">
 
-<div style="padding:5px 10px;">
-<div style="font-size:27px;font-weight:700;color:#6841B8;">
+<div style="padding:2px 10px;">
+<div style="font-size:21px;font-weight:700;color:#6841B8;">
 {taux_adoption} %
 </div>
-<div style="font-size:13px;color:#30205E;margin-top:8px;line-height:1.5;">
+<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
 des développeurs utilisent l'IA dans leur environnement professionnel.
 </div>
 </div>
 
-<div style="padding:5px 10px;border-left:1px solid #D2C1EE;">
-<div style="font-size:27px;font-weight:700;color:#6841B8;">
+<div style="padding:2px 10px;border-left:1px solid #D2C1EE;">
+<div style="font-size:21px;font-weight:700;color:#6841B8;">
 {taux_4h:.1f} %
 </div>
-<div style="font-size:13px;color:#30205E;margin-top:8px;line-height:1.5;">
+<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
 consacrent 4 heures ou plus par jour aux outils IA.
 </div>
 </div>
 
-<div style="padding:5px 10px;border-left:1px solid #D2C1EE;">
-<div style="font-size:27px;font-weight:700;color:#F39B38;">
+<div style="padding:2px 10px;border-left:1px solid #D2C1EE;">
+<div style="font-size:21px;font-weight:700;color:#F39B38;">
 {taux_sentiment_favorable} %
 </div>
-<div style="font-size:13px;color:#30205E;margin-top:8px;line-height:1.5;">
+<div style="font-size:12px;color:#30205E;margin-top:2px;line-height:1.35;">
 expriment une opinion favorable envers l'IA.
 </div>
 </div>
 
-<div style="background:#30205E;color:white;border-radius:14px;padding:18px;min-height:125px;display:flex;align-items:center;">
+<div style="background:#30205E;color:white;border-radius:12px;padding:8px 14px;min-height:0;display:flex;align-items:center;">
 <div>
-<div style="font-size:20px;margin-bottom:8px;"></div>
-<div style="font-size:13px;font-weight:600;line-height:1.6;">
+<div style="font-size:12px;font-weight:600;line-height:1.4;">
 L'IA s'est largement installée dans le quotidien des développeurs,
 mais son usage intensif et l'adhésion à son égard restent des réalités différentes.
 </div>
