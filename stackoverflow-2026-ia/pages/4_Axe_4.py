@@ -88,7 +88,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- données (cache) et filtres (session)
+
 @st.cache_data(show_spinner="Chargement de l'enquête…")
 def charger():
     return data.charger_reponses(2026)
@@ -159,7 +159,6 @@ def court(tache):
     return TACHES_COURTES.get(tache, tache)
 
 
-# ---------------------------------------------------------------- calculs
 utilite = axe_4.synthese_utilite(df, exclure_na)
 detail = axe_4.utilite_par_tache(df, exclure_na)
 satisfaction = axe_4.synthese_satisfaction(df)
@@ -179,7 +178,7 @@ frein_1 = erreurs.iloc[0] if len(erreurs) else None
 impl = utilite.set_index("tâche")["% utile"].get("Implémentation", float("nan"))
 sat_tri = satisfaction.sort_values("solde", ascending=False)
 
-# ---------------------------------------------------------------- en-tête et indicateurs
+
 entete("AXE 4 · ANALYSE 2026", "Axe 4 : Utilité perçue et freins",
        "À quoi l'IA sert-elle vraiment aux développeurs, et qu'est-ce qui les freine ?")
 k1, k2, k3, k4 = st.columns(4)
@@ -196,7 +195,7 @@ with k4:
 st.caption(f"Zone : {zone} · Enquête 2026 · {population.MENTION_VOLONTAIRES} Sous chaque graphique : qui, année, "
            "nombre de répondants (n).")
 
-# ================================================================ un onglet par thème, 2 graphiques par onglet
+
 o1, o2, o3, o4, o5 = st.tabs(["Utilité", "Freins", "Travail & France", "Explorer", "À retenir"])
 
 with o1:
