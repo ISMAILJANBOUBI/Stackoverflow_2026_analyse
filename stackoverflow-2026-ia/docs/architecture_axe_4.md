@@ -21,14 +21,16 @@ Les 7 tâches (même ordre dans `AIImpact` et `AISat`) : 1 Conception, 2 Implém
 
 Style commun de l'application (`entete`, `carte_kpi`, `style_figure`, `bloc_retenir` de `src/theme.py`).
 Un onglet par thème, deux graphiques par onglet, et **aucun graphique en barres** (il y en a déjà beaucoup
-dans les autres axes) : chaque graphique a un type différent.
+dans les autres axes). Chaque représentation part de la question posée : comparer des catégories → dot plot ;
+deux variables numériques → nuage de points ; parties d'un tout → sunburst ; deux groupes → haltères ;
+matrice → carte de chaleur. Pas de distribution ni de série temporelle dans cet axe (pas de comparaison avec 2025).
 
 | Onglet | Graphique | Logique : `src/axes/axe_4.py` | Type |
 | --- | --- | --- | --- |
 | (en haut) | 4 cartes KPI | `synthese_utilite`, `synthese_satisfaction`, `erreurs_couteuses`, `part_evite` | `carte_kpi` |
-| Utilité | Utilité perçue selon la tâche | `synthese_utilite` | radar |
+| Utilité | Utilité perçue selon la tâche | `synthese_utilite` | dot plot avec IC (comparer des catégories) |
 | Utilité | Utile et agréable ? | `utilite_vs_satisfaction` | nuage à bulles en 4 quadrants |
-| Freins | Erreurs qui coûtent le plus de temps | `erreurs_couteuses` | treemap |
+| Freins | Erreurs qui coûtent le plus de temps | `erreurs_couteuses` | dot plot (comparer des catégories ; choix multiples, pas un tout) |
 | Freins | Qui évite l'IA, et pourquoi ? | `evitement` | sunburst (évite / n'évite pas, puis raisons) |
 | Travail & France | L'IA a-t-elle changé la difficulté du travail ? | `ia_cause_travail` | deux jauges |
 | Travail & France | La France se distingue-t-elle ? | `comparer_france_monde` | haltères avec IC |

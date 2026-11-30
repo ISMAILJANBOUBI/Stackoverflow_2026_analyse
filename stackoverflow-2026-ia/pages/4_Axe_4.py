@@ -1,8 +1,9 @@
 """Axe 4 — Utilité perçue et freins : vues et filtres (Streamlit).
 
 Style commun de l'application (en-tête, cartes KPI et bloc « À retenir » de src/theme.py),
-un onglet par thème avec deux graphiques chacun, et aucun graphique en barres :
-radar, nuage à bulles en quadrants, treemap, sunburst, jauges, haltères, carte de chaleur.
+un onglet par thème avec deux graphiques chacun, et aucun graphique en barres. Chaque graphique
+part de la question qu'il traite : comparer des catégories -> dot plot ; deux variables numériques ->
+nuage de points ; parties d'un tout -> sunburst ; deux groupes -> haltères ; matrice -> carte de chaleur.
 Toute la logique de calcul est dans src/axes/axe_4.py.
 """
 import sys
@@ -131,6 +132,29 @@ def compact(fig, hauteur=H, legende=False):
     return style_figure(fig)
 
 
+def dot_plot(t, x, y, couleur, etiquettes=None, ic=True, survol_n=None, x_titre="% des répondants"):
+    """Dot plot (graphique à points) : comparer des quantités entre catégories.
+    Un point par catégorie, triées de la plus haute à la plus basse, une ligne-guide fine depuis 0,
+    et en option l'intervalle de confiance à 95 % en trait. La valeur est écrite à droite du point."""
+    t = t.sort_values(x).reset_index(drop=True)
+    noms = [etiquettes(v) for v in t[y]] if etiquettes else t[y].tolist()
+    fig = go.Figure()
+    for nom, v in zip(noms, t[x]):  # lignes-guides : relient l'axe au point, sans être des barres
+        fig.add_shape(type="line", x0=0, x1=v, y0=nom, y1=nom, line=dict(color="#EEE9F8", width=2), layer="below")
+    trace = go.Scatter(x=t[x], y=noms, mode="markers+text", text=t[x].map(lambda v: f"{v:.0f}%"),
+                       textposition="middle right", textfont=dict(size=11, color=TEXTE),
+                       marker=dict(size=13, color=couleur, line=dict(color="white", width=2)),
+                       customdata=t[survol_n] if survol_n else None,
+                       hovertemplate="%{y} : %{x:.1f} %" + (" (%{customdata} répondants)" if survol_n else "")
+                                     + "<extra></extra>")
+    if ic and "IC bas" in t:
+        trace.error_x = dict(type="data", symmetric=False, array=t["IC haut"] - t[x], arrayminus=t[x] - t["IC bas"],
+                             color=couleur, thickness=1.5, width=0)
+    fig.add_trace(trace)
+    fig.update_xaxes(title=x_titre, ticksuffix="%", range=[0, min(100, float(t[x].max()) + 15)],
+                     tickfont=dict(size=10), showgrid=True, gridcolor="#F1EEF8")
+    fig.update_yaxes(tickfont=dict(size=11, color=TEXTE), categoryorder="array", categoryarray=noms)
+    return compact(fig)
 def court(tache):
     return TACHES_COURTES.get(tache, tache)
 
@@ -180,22 +204,10 @@ with o1:
     g, d = st.columns(2, gap="large")
     with g:
         titre("Utilité perçue selon la tâche")
-        u = utilite.set_index("tâche").reindex([t for t in axe_4.TACHES.values() if t in set(utilite["tâche"])])
-        r = list(u["% utile"]) + [u["% utile"].iloc[0]]
-        theta = [court(t) for t in u.index] + [court(u.index[0])]
-        fig = go.Figure(go.Scatterpolar(
-            r=r, theta=theta, mode="lines+markers+text", fill="toself", fillcolor="rgba(104,65,184,0.22)",
-            line=dict(color=VIOLET, width=2.5), marker=dict(size=7, color=VIOLET),
-            text=[f"{v:.0f}%" for v in r[:-1]] + [""], textposition="top center", textfont=dict(size=11, color=TEXTE),
-            hovertemplate="%{theta} : %{r:.1f} % la jugent utile<extra></extra>"))
-        fig.update_layout(polar=dict(bgcolor="rgba(0,0,0,0)",
-                                     radialaxis=dict(range=[0, 100], ticksuffix="%", tickfont=dict(size=9),
-                                                     gridcolor="#EAE3F7", angle=90),
-                                     angularaxis=dict(tickfont=dict(size=11, color=TEXTE), gridcolor="#EAE3F7")))
-        fig = compact(fig)
-        fig.update_layout(margin=dict(l=50, r=50, t=25, b=25))
-        st.plotly_chart(fig, key="a4_utile", config=SANS_BARRE)
-        base("ont évalué une tâche (% utile ou très utile)", n_impact)
+        st.plotly_chart(dot_plot(utilite, "% utile", "tâche", VIOLET, etiquettes=court, survol_n="n_tâche",
+                                 x_titre="% qui jugent l'IA utile ou très utile"),
+                        key="a4_utile", config=SANS_BARRE)
+        base("ont évalué une tâche · trait = intervalle de confiance à 95 %", n_impact)
     with d:
         titre("Utile et agréable ? Les tâches en quatre quadrants")
         nuage = axe_4.utilite_vs_satisfaction(df, exclure_na)
@@ -238,17 +250,11 @@ with o2:
         if erreurs.empty:
             st.info("Pas de réponse dans ce périmètre.")
         else:
-            noms = [ERREURS_COURTES.get(x, x) for x in erreurs["erreur"]]
-            fig = go.Figure(go.Treemap(
-                labels=noms, parents=[""] * len(noms), values=erreurs["n"], customdata=erreurs["pct"],
-                texttemplate="<b>%{label}</b><br>%{customdata:.0f}%", textfont=dict(size=13),
-                hovertemplate="%{label} : %{customdata:.1f} % des répondants<extra></extra>",
-                marker=dict(colors=erreurs["pct"], colorscale=[[0, "#FBE6D3"], [0.5, ORANGE], [1, ORANGE_FONCE]],
-                            line=dict(color="white", width=2)), tiling=dict(pad=2), sort=True))
-            fig = compact(fig)
-            fig.update_layout(margin=dict(l=0, r=0, t=0, b=0))
-            st.plotly_chart(fig, key="a4_erreurs", config=SANS_BARRE)
-            base("ont répondu ; surface = nombre de citations, plusieurs réponses possibles", n_disruption)
+            st.plotly_chart(dot_plot(erreurs.head(8), "pct", "erreur", ORANGE_FONCE,
+                                     etiquettes=lambda e: ERREURS_COURTES.get(e, e), survol_n="n",
+                                     x_titre="% des répondants citant l'erreur"),
+                            key="a4_erreurs", config=SANS_BARRE)
+            base("ont répondu ; plusieurs réponses possibles, le total dépasse 100 %", n_disruption)
     with d:
         titre("Qui évite l'IA, et pourquoi ?")
         tout, n_av = axe_4.evitement(df)
