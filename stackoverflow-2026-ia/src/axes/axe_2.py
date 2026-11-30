@@ -183,3 +183,75 @@ def ecarts_etablis(comp: pd.DataFrame, noms: tuple[str, str] = ("France", "Reste
     res["écart établi"] = [(a.loc[o, "IC bas"] > b.loc[o, "IC haut"]) or (a.loc[o, "IC haut"] < b.loc[o, "IC bas"])
                            for o in a.index]
     return res
+
+
+# ---------------------------------------------------------------- outils selon le rôle et l'expérience
+# Familles de rôles (colonne Role, réponse unique). Regroupement de notre choix, pour avoir des groupes assez grands.
+FAMILLES_ROLES = {
+    "Développeurs": ("Developer,", "Software engineer"),
+    "Données et IA": ("AI/ML engineer", "Data engineer", "Data scientist", "Data or business analyst",
+                      "Applied scientist", "Database administrator"),
+    "Infra, ops et sécurité": ("DevOps", "Cloud infrastructure", "Site reliability", "System administrator",
+                               "Platform engineer", "Cybersecurity", "Support engineer", "Solutions engineer"),
+    "Architectes et managers": ("Architect", "Engineering manager", "Senior executive", "Founder",
+                                "Project manager", "Product manager"),
+    "Étudiants et recherche": ("Student", "Academic researcher", "Educator"),
+}
+AUTRES_ROLES = "Autres rôles"
+ORDRE_FAMILLES = list(FAMILLES_ROLES) + [AUTRES_ROLES]
+
+# Mêmes tranches que l'axe 5 (YearsCode), pour que les pages restent comparables entre elles.
+ORDRE_EXP = ["Débutant (0-4 ans)", "Intermédiaire (5-9 ans)", "Confirmé (10-19 ans)", "Expérimenté (20 ans et +)"]
+
+
+def famille_role(valeur) -> str | float:
+    """Rôle détaillé -> famille de rôles ; NaN si non répondu."""
+    if pd.isna(valeur):
+        return np.nan
+    texte = str(valeur)
+    for famille, debuts in FAMILLES_ROLES.items():
+        if texte.startswith(debuts):
+            return famille
+    return AUTRES_ROLES
+
+
+def tranche_experience(df: pd.DataFrame) -> pd.Series:
+    """YearsCode -> 4 tranches d'expérience (définition identique à l'axe 5)."""
+    annees = pd.to_numeric(df["YearsCode"], errors="coerce")
+    return pd.cut(annees, bins=[-1, 4, 9, 19, 200], labels=ORDRE_EXP)
+
+
+def outils_par_role(df: pd.DataFrame, col: str = "AICodeAgentHaveWorkedWith", top: int = 6,
+                    min_n: int = 30) -> tuple[pd.DataFrame, pd.Series]:
+    """% de chaque famille de rôles citant chacun des `top` outils les plus cités.
+
+    Base : répondants de la famille ayant répondu à la question. Familles de moins de `min_n` écartées.
+    Renvoie (tableau familles × outils en %, effectif par famille).
+    """
+    base = df[df[col].notna()]
+    familles = base["Role"].map(famille_role)
+    base, familles = base[familles.notna()], familles[familles.notna()]
+    tailles = familles.value_counts().reindex(ORDRE_FAMILLES).dropna().astype(int)
+    tailles = tailles[tailles >= min_n]
+    outils = parts_multichoix(base, col, top)[0]["outil"].tolist()
+    eclate = eclater(base[col])
+    lignes = {}
+    for famille, n in tailles.items():
+        cites = eclate[eclate.index.isin(familles[familles == famille].index)]
+        lignes[famille] = [100 * (cites == o).sum() / n for o in outils]
+    return pd.DataFrame.from_dict(lignes, orient="index", columns=outils), tailles
+
+
+def quotidien_par_experience(df: pd.DataFrame, col: str = "AIFreq_1", min_n: int = 10) -> pd.DataFrame:
+    """% d'usage quotidien d'un type d'outil (parmi ses utilisateurs) par tranche d'expérience, avec IC 95 %."""
+    base = pd.DataFrame({"tranche": tranche_experience(df), "freq": df[col].map(FREQUENCES)}).dropna()
+    lignes = []
+    for tranche in ORDRE_EXP:
+        rep = base.loc[base["tranche"] == tranche, "freq"]
+        n = len(rep)
+        if n < min_n:
+            continue
+        pct = 100 * (rep == "Tous les jours").mean()
+        bas, haut = ic95(pct, n)
+        lignes.append({"tranche": tranche, "n": n, "pct": pct, "IC bas": bas, "IC haut": haut})
+    return pd.DataFrame(lignes, columns=["tranche", "n", "pct", "IC bas", "IC haut"])
