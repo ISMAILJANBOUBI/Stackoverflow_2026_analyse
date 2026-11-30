@@ -81,3 +81,37 @@ def test_ecart_etabli():
     ec = axe_2.ecarts_etablis(axe_2.comparer_zones(fr, rdm, "c", ["M"]))
     assert ec["écart (pts)"].iloc[0] == pytest.approx(20)
     assert bool(ec["écart établi"].iloc[0])
+
+
+@pytest.mark.parametrize("role,famille", [
+    ("Developer, back-end", "Développeurs"),
+    ("Data scientist", "Données et IA"),
+    ("DevOps engineer or professional", "Infra, ops et sécurité"),
+    ("Engineering manager", "Architectes et managers"),
+    ("Student", "Étudiants et recherche"),
+    ("Retired", "Autres rôles"),
+])
+def test_famille_role(role, famille):
+    assert axe_2.famille_role(role) == famille
+
+
+def test_outils_par_role():
+    df = pd.DataFrame({
+        "Role": ["Developer, mobile"] * 40 + ["Data scientist"] * 40 + ["Student"] * 5,
+        "AICodeAgentHaveWorkedWith": ["A;B"] * 20 + ["A"] * 20 + ["B"] * 40 + ["A"] * 5,
+    })
+    tab, tailles = axe_2.outils_par_role(df, top=2, min_n=30)
+    assert list(tab.index) == ["Développeurs", "Données et IA"]   # Étudiants : moins de 30
+    assert tab.loc["Développeurs", "A"] == pytest.approx(100)
+    assert tab.loc["Développeurs", "B"] == pytest.approx(50)
+    assert tab.loc["Données et IA", "A"] == pytest.approx(0)
+    assert tailles["Développeurs"] == 40
+
+
+def test_quotidien_par_experience():
+    df = pd.DataFrame({"YearsCode": [2] * 10 + [30] * 20 + [7] * 3,
+                       "AIFreq_1": ["Daily"] * 5 + ["Weekly"] * 5 + ["Daily"] * 20 + ["Daily"] * 3})
+    res = axe_2.quotidien_par_experience(df).set_index("tranche")
+    assert res.loc["Débutant (0-4 ans)", "pct"] == pytest.approx(50)
+    assert res.loc["Expérimenté (20 ans et +)", "pct"] == pytest.approx(100)
+    assert "Intermédiaire (5-9 ans)" not in res.index              # moins de 10 répondants

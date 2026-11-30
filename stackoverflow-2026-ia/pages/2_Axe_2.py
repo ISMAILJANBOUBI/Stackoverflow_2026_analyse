@@ -201,6 +201,58 @@ with o2:
         st.caption("Taille des bulles : nombre d'utilisateurs. En haut à droite : outils à la fois très répandus "
                    "et qui retiennent leurs utilisateurs. " + MENTION)
 
+    c1, c2 = st.columns([1.35, 1])
+    with c1:
+        with st.container(border=True):
+            st.markdown("**Quels assistants de code selon le rôle ?**")
+            carte, tailles = axe_2.outils_par_role(df, top=6, min_n=30)
+            if carte.empty:
+                st.info("Effectifs trop faibles pour comparer les rôles sur ce périmètre.")
+            else:
+                etiquettes = [f"{f}<br><span style='font-size:11px;color:#81769B'>n = "
+                              + f"{tailles[f]:,}".replace(",", " ") + "</span>" for f in carte.index]
+                fig = go.Figure(go.Heatmap(
+                    z=carte.values, x=[c.replace(" ", "<br>") for c in carte.columns], y=etiquettes, zmin=0, zmax=100,
+                    colorscale=[[0, "#F4EFFF"], [0.5, VIOLET_2], [1, VIOLET_PROFOND]],
+                    text=[[f"{v:.0f} %" for v in ligne] for ligne in carte.values], texttemplate="%{text}",
+                    textfont=dict(size=13), xgap=3, ygap=3,
+                    colorbar=dict(title="", ticksuffix=" %", thickness=12, len=0.9),
+                    hovertemplate="%{y}<br>%{x} : %{z:.1f} %<extra></extra>"))
+                fig.update_yaxes(autorange="reversed", title="")
+                fig.update_xaxes(side="top", title="", tickangle=0)
+                st.plotly_chart(mise_en_page(fig, 70 * len(carte) + 90), key="a2_role")
+                st.caption(f"Lecture : part des répondants de chaque famille de rôles qui citent l'outil. "
+                           f"Familles regroupées par nos soins à partir de la colonne Role ; familles de moins "
+                           f"de 30 répondants écartées. {MENTION}")
+                with st.expander("Voir les données"):
+                    st.dataframe(carte.round(1).assign(**{"Répondants": tailles}))
+    with c2:
+        with st.container(border=True):
+            st.markdown("**Usage quotidien des assistants de code selon l'expérience**")
+            exp = axe_2.quotidien_par_experience(df)
+            if exp.empty:
+                st.info("Effectifs trop faibles sur ce périmètre.")
+            else:
+                taille = 14 + 22 * (exp["n"] / exp["n"].max()) ** 0.5
+                fig = go.Figure(go.Scatter(
+                    x=exp["tranche"].str.extract(r"\((.*)\)")[0].str.replace(" et +", "+", regex=False), y=exp["pct"], mode="markers+text",
+                    marker=dict(size=taille, color=VIOLET_2, opacity=0.45, line=dict(color=VIOLET, width=1.5)),
+                    text=exp["pct"].map(lambda v: f"  <b>{fmt(v, 1)} %</b>"), textposition="middle right",
+                    cliponaxis=False,
+                    error_y=dict(type="data", symmetric=False, array=exp["IC haut"] - exp["pct"],
+                                 arrayminus=exp["pct"] - exp["IC bas"], color=VIOLET_PROFOND, thickness=2, width=8),
+                    customdata=exp[["n", "IC bas", "IC haut"]],
+                    hovertemplate="%{x}<br>%{y:.1f} % (IC 95 % : %{customdata[1]:.1f}–%{customdata[2]:.1f})"
+                                  "<br>n = %{customdata[0]}<extra></extra>"))
+                fig.update_yaxes(title="% d'usage quotidien", ticksuffix=" %", range=[0, 100])
+                fig.update_xaxes(title="Années de pratique du code (YearsCode)", tickangle=0,
+                                 range=[-0.5, len(exp) - 0.2])
+                st.plotly_chart(mise_en_page(fig, 70 * 6 + 90), key="a2_exp")
+                st.caption("Base : utilisateurs d'assistants de code (AIFreq_1) ; taille des bulles = effectif ; "
+                           "trait = intervalle de confiance à 95 %. Mêmes tranches d'expérience que l'axe 5. "
+                           + MENTION)
+                with st.expander("Voir les données"):
+                    st.dataframe(exp.round(1), hide_index=True)
 # ---------------------------------------------------------------- onglet 3 : modèles & France
 with o3:
     c1, c2 = st.columns(2)
