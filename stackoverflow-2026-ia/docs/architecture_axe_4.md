@@ -34,7 +34,7 @@ matrice → carte de chaleur. Pas de distribution ni de série temporelle dans c
 | Freins | Qui évite l'IA, et pourquoi ? | `evitement` | sunburst (évite / n'évite pas, puis raisons) |
 | Travail & France | L'IA a-t-elle changé la difficulté du travail ? | `ia_cause_travail` | deux jauges |
 | Travail & France | La France se distingue-t-elle ? | `comparer_france_monde` | haltères avec IC |
-| Explorer | Profils × indicateurs | `indicateur_par_groupe`, `tranche_experience` | carte de chaleur (3 thèmes au choix) |
+| Explorer | Utilité par tâche selon le profil | `indicateur_par_groupe`, `tranche_experience` | carte de chaleur, un seul menu « Comparer selon » |
 | À retenir | 3 chiffres et message | résultats ci-dessus | `bloc_retenir` |
 | (en bas) | Méthode et contrôles | `controle_recodage` | expander |
 
@@ -63,7 +63,7 @@ data/survey_results_public_2026.csv        (téléchargé par scripts/download_d
 - **Session** (`st.session_state`) :
   - `perimetre_france` : périmètre partagé avec les autres axes (fonction commune de `src/theme.py`).
   - `a4_exclure_na` : exclure ou non « Non applicable » du calcul d'utilité.
-  - `a4_famille`, `a4_profil`, `a4_min_n` : thème, profil et effectif minimal de la carte de chaleur.
+  - `a4_profil` : profil choisi dans « Comparer selon » (expérience, âge, taille, études) ; seuil fixe de 30 répondants par case.
   - `a4_comparaison` : indicateurs comparés entre la France et le reste du monde.
 
 ## Choix de méthode

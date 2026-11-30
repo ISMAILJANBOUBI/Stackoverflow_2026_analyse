@@ -333,55 +333,46 @@ with o3:
 
 
 with o4:
-    st.markdown("#### Explorer : les profils face à l'IA, d'un seul coup d'œil")
-    familles = {
-        "Utilité par tâche": [f"utile_{k}" for k in axe_4.TACHES],
-        "Satisfaction améliorée par tâche": [f"sat_{k}" for k in axe_4.TACHES],
-        "Erreurs coûteuses et évitement": ["err_Code plausible mais faux", "err_Code généré difficile à relire",
-                                          "err_Contexte manquant", "err_Paquet ou configuration inventés",
-                                          "err_Problème de sécurité ou de confidentialité", "evite"],
-    }
-    f1, f2, f3 = st.columns([1.6, 1.3, 1])
-    famille = f1.selectbox("Thème", list(familles), key="a4_famille")
+    st.markdown("#### Explorer : l'utilité de l'IA varie-t-elle selon le profil ?")
     disponibles = {k: v for k, v in PROFILS.items()
                    if (k == "Expérience" and "YearsCode" in df.columns) or k in df.columns}
-    profil = f2.selectbox("Profil", list(disponibles), format_func=disponibles.get, key="a4_profil")
-    min_n = f3.slider("Effectif minimal par case", 30, 300, 30, 10, key="a4_min_n")
+    profil = st.selectbox("Comparer selon", list(disponibles), format_func=disponibles.get, key="a4_profil")
+    min_n = axe_4.SEUIL_MIN  # seuil fixe : 30 répondants par case
     groupe = (axe_4.tranche_experience(df) if profil == "Expérience"
               else df[profil].map(lambda v: TRAD.get(str(v), str(v))).where(df[profil].notna()))
-    cles = [c for c in familles[famille] if c in axe_4.INDICATEURS and axe_4.INDICATEURS[c][2] in df.columns]
     tables = []
-    for c in cles:
-        t = axe_4.indicateur_par_groupe(df, c, groupe, min_n)
-        t["indicateur"] = INDICATEURS_COURTS.get(c, COLONNES_CARTE.get(c, axe_4.INDICATEURS[c][0]))
-        tables.append(t)
+    for k, tache in axe_4.TACHES.items():
+        if f"AIImpact_{k}" in df.columns:
+            t = axe_4.indicateur_par_groupe(df, f"utile_{k}", groupe, min_n)
+            t["tâche"] = court(tache)
+            tables.append(t)
     tout = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
     tout = tout[~tout["groupe"].isin(A_ECARTER)] if len(tout) else tout
     if tout.empty:
-        st.info(f"Aucun groupe n'atteint {min_n} répondants. Baissez l'effectif minimal ou passez au périmètre Monde.")
+        st.info("Aucun groupe n'atteint 30 répondants. Passez au périmètre Monde.")
     else:
-        lignes = [g for g in ORDRE_PROFIL.get(profil, sorted(tout["groupe"].unique())) if g in set(tout["groupe"])]
-        if profil == "Education":
-            lignes = tout.groupby("groupe")["n_groupe"].max().sort_values(ascending=False).index.tolist()
-        colonnes = list(dict.fromkeys(tout["indicateur"]))
-        pivot = tout.pivot_table(index="groupe", columns="indicateur", values="pct").reindex(index=lignes, columns=colonnes)
-        effectifs = tout.pivot_table(index="groupe", columns="indicateur", values="n_groupe").reindex(index=lignes,
-                                                                                                       columns=colonnes)
+        lignes = [g for g in ORDRE_PROFIL.get(profil, []) if g in set(tout["groupe"])] or \
+            tout.groupby("groupe")["n_groupe"].max().sort_values(ascending=False).index.tolist()
+        colonnes = [court(t) for t in utilite["tâche"]]  # tâches de la plus utile à la moins utile
+        pivot = tout.pivot_table(index="groupe", columns="tâche", values="pct").reindex(index=lignes, columns=colonnes)
+        effectifs = tout.pivot_table(index="groupe", columns="tâche", values="n_groupe").reindex(index=lignes,
+                                                                                                  columns=colonnes)
         fig = go.Figure(go.Heatmap(
             z=pivot.values, x=colonnes, y=lignes, customdata=effectifs.values,
             colorscale=[[0, "#F6F2FD"], [0.5, VIOLET_2], [1, "#2D1B59"]], zmin=0, zmax=100, xgap=3, ygap=3,
             text=[[("" if v != v else f"{v:.0f}%") for v in ligne] for ligne in pivot.values], texttemplate="%{text}",
-            textfont=dict(size=11), colorbar=dict(ticksuffix="%", thickness=10, len=0.8),
-            hovertemplate="%{y} · %{x} : %{z:.1f} % (%{customdata:.0f} répondants)<extra></extra>"))
-        fig.update_yaxes(autorange="reversed", tickfont=dict(size=11))
-        fig.update_xaxes(side="top", tickfont=dict(size=10))
-        st.plotly_chart(compact(fig, max(260, 40 * len(lignes) + 90)), key="a4_profil_fig", config=SANS_BARRE)
-        haut = tout.loc[tout["pct"].idxmax()]
-        st.caption(f"Case la plus élevée : {haut['indicateur']} chez « {haut['groupe']} » ({haut['pct']:.0f} %). "
-                   f"Cases vides : moins de {min_n} répondants. Les écarts et leurs intervalles de confiance à 95 % "
-                   f"sont dans le tableau ci-dessous. · {zone} · 2026 · n = {fmt_n(tout.groupby('groupe')['n_groupe'].max().sum())}")
-        with st.expander("Voir les données (avec intervalles de confiance)"):
-            st.dataframe(tout[["groupe", "indicateur", "n_groupe", "pct", "IC bas", "IC haut"]].round(1), hide_index=True)
+            textfont=dict(size=12), colorbar=dict(ticksuffix="%", thickness=10, len=0.8),
+            hovertemplate="%{y} · %{x} : %{z:.1f} % la jugent utile (%{customdata:.0f} répondants)<extra></extra>"))
+        fig.update_yaxes(autorange="reversed", tickfont=dict(size=12))
+        fig.update_xaxes(side="top", tickfont=dict(size=11))
+        st.plotly_chart(compact(fig, max(260, 44 * len(lignes) + 90)), key="a4_profil_fig", config=SANS_BARRE)
+        haut, bas = tout.loc[tout["pct"].idxmax()], tout.loc[tout["pct"].idxmin()]
+        st.caption(f"Lecture : chaque ligne est un groupe, chaque colonne une tâche ; plus la case est foncée, plus "
+                   f"l'IA est jugée utile. Maximum : {haut['tâche'].lower()} chez « {haut['groupe']} » "
+                   f"({haut['pct']:.0f} %) ; minimum : {bas['tâche'].lower()} chez « {bas['groupe']} » "
+                   f"({bas['pct']:.0f} %). Cases vides : moins de 30 répondants. · {zone} · 2026")
+        with st.expander("Voir les données (avec intervalles de confiance à 95 %)"):
+            st.dataframe(tout[["groupe", "tâche", "n_groupe", "pct", "IC bas", "IC haut"]].round(1), hide_index=True)
 
 with o5:
     bloc_retenir(
